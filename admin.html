@@ -29,21 +29,35 @@ table{font-size:18px}
 #grid td small{display:block;padding-top:4px;color:#29485b}
 #limits{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:0 24px}
 @media(max-width:700px){main:has(#dashboard:not([hidden])),#dashboard,#planner{padding:6px}#grid tr>:first-child{min-width:88px;max-width:100px;font-size:16px}#grid{scroll-padding-left:100px}table{font-size:16px}td,th{padding:6px}}
+#dutyOptions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:8px 20px}
+#dutyOptions label{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#dutyOptions select{width:175px}
+#grid .job{display:block;font-size:16px;font-weight:bold;color:#141414;border-radius:4px}
+#grid .job0{background:#ff0000}#grid .job1{background:#ffc000}#grid .job2{background:#7030a0;color:white}#grid .job3{background:#ffff00}
+#jobsView{overflow:auto;max-height:50vh}#jobsView table{min-width:650px}#jobsView th{position:sticky;top:0}#template{max-width:550px}
 </style></head>
-<body><main><header><h1>セントラル 管理者用</h1>日勤・管理者用 v6</header><p id="message" role="status"></p>
+<body><main><header><h1>セントラル 管理者用</h1>日勤・管理者用 v7</header><p id="message" role="status"></p>
 <section id="login"><h2>管理者ログイン</h2><form id="loginform"><label for="email">メールアドレス</label><input id="email" type="email" required autocomplete="username"><label for="password">パスワード</label><input id="password" type="password" required autocomplete="current-password"><button>ログイン</button></form><p class="muted">Supabase本体のログインとは別の管理者アカウントです。</p></section>
 <section id="mfa" hidden><h2>二段階認証</h2><div id="enrollment" hidden><p class="warn">認証アプリを開き、QRコードを読み取ってください。QRコードや設定キーを撮影・共有しないでください。</p><button id="enroll" type="button">認証アプリを登録</button><div id="secretbox" hidden><img id="qr" alt="認証アプリ登録用QRコード" hidden><details><summary>手動入力する場合</summary><code id="secret"></code></details></div></div><form id="verifyform" hidden><label for="code">認証アプリの6桁コード</label><input id="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required><button>認証する</button></form><button class="secondary" id="back">ログアウト</button></section>
 <section id="dashboard" hidden><div class="row"><h2>勤務希望 管理者メニュー</h2><button class="secondary" id="logout">ログアウト</button></div><p class="ok">管理者認証済み</p><p class="warn">試験版です。仮職員だけで検証してください。日勤のシフト案はExcelに保存できます。</p><button id="reload" class="secondary">再読み込み</button><h3>職員一覧</h3><table><thead><tr><th>職員名</th><th>状態</th></tr></thead><tbody id="staff"></tbody></table><h3>職員登録・変更（試験運用）</h3><form id="staffForm"><label for="editStaff">対象職員</label><select id="editStaff"><option value="">新規登録</option></select><label for="staffCode">職員コード</label><input id="staffCode" maxlength="64" required><label for="staffName">職員名</label><input id="staffName" maxlength="100" required><label for="staffRole">勤務区分</label><select id="staffRole" required><option value="employee">社員</option><option value="part">パート</option><option value="director">施設長</option><option value="service">サービス管理責任者</option><option value="deputy">施設長代理</option><option value="island">アイランド勤務</option></select><label for="staffBlank">希望の空欄の扱い</label><select id="staffBlank"><option value="true">出勤可能</option><option value="false">出勤不可</option></select><label for="staffActive">利用状態</label><select id="staffActive"><option value="true">有効</option><option value="false">無効（ログイン停止）</option></select><button type="submit">職員情報を保存</button></form><h3>職員PINの設定・再設定</h3><form id="pinForm"><p class="muted">上の対象職員を選択してください。設定済みPINを表示することはできません。</p><label for="newPin">新しい4桁のPIN</label><input id="newPin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" required><label for="confirmPin">確認入力</label><input id="confirmPin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" required><button type="submit">PINを設定</button></form><h3>受付状況</h3><table><thead><tr><th>対象月</th><th>受付</th><th>提出数</th></tr></thead><tbody id="periods"></tbody></table><h3>勤務希望と日勤シフト</h3><label for="detailMonth">対象月</label><select id="detailMonth"></select><p id="detailSummary" class="muted"></p>
 <div id="planner">
 <details><summary>配置条件・月間日数</summary><p class="muted">社員等は公休日数、パートは有給を含む勤務日数を設定します。前月からの連勤は別途確認してください。</p><div id="limits"></div></details>
+<details id="dutyConfig"><summary>入浴・買物の担当条件</summary>
+<p>社員とパートは初期設定で両方の対象です。買物優先・買物のみ・対象外の職員を毎回指定してください。設定を変更すると担当を再計算します。</p>
+<div id="dutyOptions"></div></details>
 <div id="skip" class="muted"></div>
 <button id="makePlan">提出済みの希望でシフト作成</button>
 <div id="planStatus" role="status"></div>
 <div id="draft" hidden>
-<div class="row"><h3 id="planTitle"></h3><button id="downloadPlan" class="secondary">Excel出力</button></div>
+<div class="row"><h3 id="planTitle"></h3><button id="downloadPlan" class="secondary">簡易Excel出力</button></div>
 <p class="muted">勤務を選んで修正できます。再作成・再読み込み・月変更・ログアウトで案は消えます。</p>
 <details id="warnings"><summary id="issueCount"></summary><ul id="issues"></ul></details>
-<div id="grid" tabindex="0"><table id="planTable"></table></div></div></div>
+<div id="grid" tabindex="0"><table id="planTable"></table></div>
+<details><summary id="jobSummary">入浴・買物担当一覧</summary><p>入浴は遅番から選びます。①②はA棟、③はC棟を優先します。買物は優先指定の出勤者、次に遅番から選びます。同じ日の兼任はありません。</p>
+<div id="jobsView"><table><thead><tr><th>日付</th><th>入浴① 赤</th><th>入浴② 橙</th><th>入浴③ 紫</th><th>買物 黄</th></tr></thead><tbody id="jobRows"></tbody></table></div></details>
+<details><summary>法人のExcel勤務表に反映</summary>
+<p>対象月の「○月日勤」がある勤務表を選択してください。氏名が一致した職員の日勤欄だけをコピーに反映します。原本は変更しません。ファイルはこの端末内で処理します。</p>
+<input type="file" id="template" accept=".xlsx" aria-label="法人勤務表"><button id="copyExcel">勤務表のコピーを出力</button><p role="status" id="autoExportStatus"></p></details></div></div>
 <h3>職員別の勤務希望</h3><div style="overflow-x:auto"><table><thead><tr><th>職員</th><th>提出状況</th><th>提出日時（日本時間）</th></tr></thead><tbody id="detailStaff"></tbody></table></div><label for="detailPerson">希望内容を確認する職員</label><select id="detailPerson"></select><div id="detailContents" aria-live="polite"></div></section>
 <footer class="muted">福City・セントラル｜管理者専用・試験版</footer></main>
 <script>
@@ -207,11 +221,11 @@ function zip(files){let out=[],cd=[],pos=0,cs=0;function head(n){let a=new Uint8
 let S=[],W={},F={},A=[],N=0,activeMonth='',skipped=[],problems=[];
 const role=i=>S[i].role,previousRow=()=>[],restTarget=i=>S[i].rest;
 const node=(tag,txt)=>{let e=document.createElement(tag);e.textContent=txt??'';return e};
-function discard(){
+function discard(){clearExtra();
  A=[];$('draft').hidden=true;$('planTable').replaceChildren();$('issues').replaceChildren();$('planStatus').textContent='';
 }
 window.clearPlan=()=>{
- discard();S=[];W={};F={};skipped=[];problems=[];activeMonth='';
+ discard();$('dutyOptions').replaceChildren();S=[];W={};F={};skipped=[];problems=[];activeMonth='';
  $('limits').replaceChildren();$('skip').textContent='';$('planner').hidden=true;
 };
 window.preparePlan=()=>{
@@ -225,7 +239,7 @@ window.preparePlan=()=>{
   let reason=!r?.submitted_at?'未提出':!Object.hasOwn(roleLabels,kind)||typeof c.blank_means_available!=='boolean'?'職員設定を確認':Object.entries(prefs).some(([d,w])=>!/^([1-9]|[12]\d|3[01])$/.test(d)||+d>N||w!==''&&(!Object.hasOwn(wishLabels,w)||w==='X'&&kind!=='deputy'))?'希望区分を確認':'';
   if(reason){skipped.push(t.display_name+'（'+reason+'）');continue}
   const i=S.length,s={name:t.display_name,role:kind,inputMode:c.blank_means_available?'open':'listed',target:16,mode:'exact',rest:defaultRest(),r};
-  S.push(s);for(let d=0;d<N;d++)W[key(i,d)]=prefs[d+1]||'';
+  S.push(s);settingsFor(s,kind);for(let d=0;d<N;d++)W[key(i,d)]=prefs[d+1]||'';
   const row=node('label',s.name+' ・ '+roleLabels[kind]+(isPart(i)?' 勤務日数':' 公休日数'));
   if(kind!=='island'){
    const input=node('input');input.type='number';input.min=0;input.max=N;input.required=true;input.value=isPart(i)?s.target:s.rest;
@@ -244,7 +258,7 @@ $('makePlan').onclick=()=>{
 const day=d=>(d+1)+'日（'+'日月火水木金土'[date(d).getDay()]+'）';
 const meeting=d=>date(d).getDay()===4?(d<7?'施設長会議':d<14?'スタッフ会議':''):'';
 function review(){
- problems=[...skipped.map(t=>'対象外　'+t),...check(A)];
+ problems=[...skipped.map(t=>'対象外　'+t),...check(A),...unfilled];
  $('issueCount').textContent=problems.length?'要確認 '+problems.length+'件　'+(problems[0]||''):'配置チェックでの指摘なし';
  $('issues').replaceChildren(...problems.map(t=>node('li',t)));
 }
@@ -254,7 +268,7 @@ function render(){
  for(let d=0;d<N;d++){let th=node('th',day(d));if(meeting(d))th.append(node('small',meeting(d)));if(holiday(d))th.className='holiday';head.append(th)}
  const body=table.createTBody();
  S.forEach((s,i)=>{
-  let row=body.insertRow();row.insertCell().textContent=s.name;
+  marks[i]=[];let row=body.insertRow();row.insertCell().textContent=s.name;
   A[i].forEach((v,d)=>{
    let td=row.insertCell(),sel=node('select'),w=W[key(i,d)];
    sel.setAttribute('aria-label',s.name+' '+day(d));
@@ -270,10 +284,10 @@ function render(){
     place.textContent=x==='休'?'休み':x==='有'?'有給':x==='管N'?'通常':parts[0];
     hours.textContent=off(x)?'':parts[parts.length-1].replace('～','–');
    };
-   paint();sel.onchange=()=>{A[i][d]=sel.value;paint();review()};
-   if(w)td.append(node('small',({E:'午前希望',L:'午後希望',N:'通常のみ',X:'ヤンキース'})[w]||wishLabels[w]));
+   paint();sel.onchange=()=>{A[i][d]=sel.value;paint();allocate()};
+   marks[i][d]=node('small');td.append(marks[i][d]);if(w)td.append(node('small',({E:'午前希望',L:'午後希望',N:'通常のみ',X:'ヤンキース'})[w]||wishLabels[w]));
   })
- });review();$('grid').scrollLeft=0;
+ });allocate();$('grid').scrollLeft=0;
 }
 $('downloadPlan').onclick=()=>{
  if(!A.length)return;
@@ -281,6 +295,7 @@ $('downloadPlan').onclick=()=>{
  const sheets=[
  ['日勤案',[[activeMonth+' 日勤案',...dates,'勤務','有給','公休'],...A.map((row,i)=>[S[i].name,...row.map(v=>label(v,i)),row.filter(v=>!off(v)).length,row.filter(v=>v==='有').length,row.filter(v=>v==='休').length])]],
  ['勤務希望',[[activeMonth,...dates,'空欄の扱い'],...S.map((s,i)=>[s.name,...dates.map((_,d)=>wishLabels[W[key(i,d)]]||''),s.inputMode==='open'?'出勤可能':'出勤不可'])]],
+ ['担当一覧',[['日付',...jobs.map(j=>j.title)],...assignments.map((a,d)=>[day(d),...jobs.map((j,k)=>j.days.includes(date(d).getDay())?S[a[k]]?.name||'未配置':'—')])]],
  ['要確認',[['配置チェック　'+problems.length+'件'],['前月からの連勤・個別の備考は別途確認してください。'],...problems.map(v=>[v])]]];
  const files=new Map(),put=(k,v)=>files.set(k,enc.encode('<?xml version="1.0" encoding="UTF-8"?>'+v));
  const ns='http://schemas.openxmlformats.org/',rel=ns+'officeDocument/2006/relationships',main=ns+'spreadsheetml/2006/main',ct='application/vnd.openxmlformats-officedocument.spreadsheetml.';
@@ -291,9 +306,90 @@ $('downloadPlan').onclick=()=>{
  put('xl/_rels/workbook.xml.rels',relationships(paths.map(p=>['worksheet',p])));
  put('xl/workbook.xml',`<workbook xmlns="${main}" xmlns:r="${rel}"><sheets>`+sheets.map(([name],i)=>`<sheet name="${name}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join('')+'</sheets></workbook>');
  const escape=x=>String(x).replace(/[\x00-\x1f]/g,' ').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
- sheets.forEach(([,rows],i)=>put('xl/'+paths[i],`<worksheet xmlns="${main}"><sheetViews><sheetView workbookViewId="0"><pane xSplit="1" ySplit="1" topLeftCell="B2" activePane="bottomRight" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="${rows[0].length}" width="${i===2?85:26}" customWidth="1"/></cols><sheetData>`+rows.map(row=>'<row>'+row.map(v=>typeof v==='number'?'<c><v>'+v+'</v></c>':'<c t="inlineStr"><is><t>'+escape(v)+'</t></is></c>').join('')+'</row>').join('')+'</sheetData><pageSetup orientation="landscape" fitToWidth="1"/></worksheet>'));
+ sheets.forEach(([,rows],i)=>put('xl/'+paths[i],`<worksheet xmlns="${main}"><sheetViews><sheetView workbookViewId="0"><pane xSplit="1" ySplit="1" topLeftCell="B2" activePane="bottomRight" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="${rows[0].length}" width="${i===3?85:26}" customWidth="1"/></cols><sheetData>`+rows.map(row=>'<row>'+row.map(v=>typeof v==='number'?'<c><v>'+v+'</v></c>':'<c t="inlineStr"><is><t>'+escape(v)+'</t></is></c>').join('')+'</row>').join('')+'</sheetData><pageSetup orientation="landscape" fitToWidth="1"/></worksheet>'));
  const a=node('a');a.href=URL.createObjectURL(zip(files));a.download='セントラル日勤案_'+activeMonth+'.xlsx';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
 };
 
+const jobs=[
+ {title:'入浴①',days:[1,3,5],color:'#FF0000',building:'A'},
+ {title:'入浴②',days:[0,2,4],color:'#FFC000',building:'A'},
+ {title:'入浴③',days:[0],color:'#7030A0',building:'C'},
+ {title:'買物',days:[1,2,4,5],color:'#FFFF00'}
+];
+let assignments=[],marks=[],unfilled=[],epoch=0;
+function settingsFor(s,kind){
+ if(!['employee','part'].includes(kind)){s.duty='none';return}
+ const l=node('label',s.name),pick=node('select');
+ for(const [v,t] of [['both','入浴・買物'],['shop','買物のみ'],['first','買物優先'],['none','対象外']])pick.add(new Option(t,v));
+ s.duty='both';pick.onchange=()=>{s.duty=pick.value;if(A.length)allocate()};
+ l.append(pick);$('dutyOptions').append(l)
+}
+function allocate(){
+ assignments=[];let counts=S.map(()=>[0,0]);
+ for(let d=0;d<N;d++){
+  const list=jobs.map((j,k)=>k).filter(k=>jobs[k].days.includes(date(d).getDay()));
+  let best={},top=-1;
+  function search(pos,taken,result,points){
+   if(pos===list.length){points+=Math.random();if(points>top){top=points;best={...result}}return}
+   const k=list[pos],shop=k===3;
+   search(pos+1,taken,result,points);
+   S.forEach((s,i)=>{
+    const v=A[i][d],priority=shop&&s.duty==='first';
+    if(taken.has(i)||s.duty==='none'||(!shop&&s.duty==='shop')||!['A','B','C'].includes(v[0])||(!priority&&type(v)!=='L'))return;
+    const bonus=priority?100000:!shop&&v[0]===jobs[k].building?10000:0;
+    taken.add(i);result[k]=i;search(pos+1,taken,result,points+1000000+bonus-counts[i][+shop]*5);delete result[k];taken.delete(i);
+   })
+  }
+  search(0,new Set(),{},0);assignments.push(best);
+  for(const [k,i] of Object.entries(best))counts[i][+(k==='3')]++;
+ }
+ showJobs()
+}
+function showJobs(){
+ unfilled=[];const tbody=$('jobRows');tbody.replaceChildren();
+ marks.forEach(row=>row.forEach(el=>{el.textContent='';el.className=''}));
+ assignments.forEach((a,d)=>{
+  const tr=tbody.insertRow();tr.insertCell().textContent=day(d);
+  jobs.forEach((j,k)=>{
+   const cell=tr.insertCell();if(!j.days.includes(date(d).getDay())){cell.textContent='—';return}
+   const i=a[k];if(i===undefined){cell.textContent='未配置';cell.className='err';unfilled.push(day(d)+' '+j.title+' 未配置');return}
+   cell.textContent=S[i].name;let tag=marks[i][d];tag.textContent=j.title;tag.className='job job'+k
+  })
+ });
+ $('jobSummary').textContent='入浴・買物担当一覧　未配置 '+unfilled.length+'件';review()
+}
+function dutyColor(k,i,d){let index=assignments[d]?Object.keys(assignments[d]).find(t=>assignments[d][t]===i):undefined;return jobs[index]?.color||''}
+function clearExtra(){
+ epoch++;marks=[];assignments=[];unfilled=[];$('jobRows').replaceChildren();$('template').value='';$('autoExportStatus').textContent='';
+}
+
+const meetingDefs={director:{title:'施設長会議',color:'#BDD7EE'},staff:{title:'スタッフ会議（当日出勤者）',color:'#85E9F3'}};
+function meetingAt(month,d){let [y,m]=month.split('-').map(Number);if(new Date(y,m-1,d+1).getDay()!==4)return null;return d<7?meetingDefs.director:d<14?meetingDefs.staff:null}
+function applyMeetingFills(styles,cells,month){let fills=elems(styles,'fills')[0],xfs=elems(styles,'cellXfs')[0],cache=new Map();let rgb=f=>(child(child(f,'patternFill')||f,'fgColor')?.getAttribute('rgb')||'').slice(-6).toUpperCase();
+ function idFor(color){let hex=color.slice(1).toUpperCase(),i=Array.from(fills.children).findIndex(f=>rgb(f)===hex);if(i>=0)return i;let f=make(styles,'fill'),p=make(styles,'patternFill'),g=make(styles,'fgColor'),b=make(styles,'bgColor');p.setAttribute('patternType','solid');g.setAttribute('rgb','FF'+hex);b.setAttribute('indexed','64');p.append(g,b);f.append(p);i=fills.children.length;fills.append(f);fills.setAttribute('count',fills.children.length);return i}
+ function style(old,id){let key=old+':'+id;if(cache.has(key))return cache.get(key);let x=xfs.children[+old].cloneNode(true);x.setAttribute('fillId',id);x.setAttribute('applyFill','1');let n=xfs.children.length;xfs.append(x);xfs.setAttribute('count',xfs.children.length);cache.set(key,n);return n}
+ let [y,m]=month.split('-').map(Number),n=new Date(y,m,0).getDate(),colors=new Set(Object.values(meetingDefs).map(x=>x.color.slice(1)));
+ for(let d=0;d<31;d++){let c=cells.get(col(d+2)+4);if(!c)continue;let old=c.getAttribute('s')||0,base=xfs.children[+old],fid=+base.getAttribute('fillId')||0,meeting=d<n?meetingAt(month,d):null;if(meeting)c.setAttribute('s',style(old,idFor(meeting.color)));else if(colors.has(rgb(fills.children[fid])))c.setAttribute('s',style(old,0))}
+}
+function applyDutyFills(styles,cells,k,map){let fills=elems(styles,'fills')[0],xfs=elems(styles,'cellXfs')[0],cache=new Map(),rgb=f=>{let p=child(f,'patternFill'),c=p&&child(p,'fgColor');return (c?.getAttribute('rgb')||'').slice(-6).toUpperCase()},legacy=new Set(['FF0000','FFC000','FFFF00','7030A0']);function fillId(color){let hex=color.replace('#','').toUpperCase();let id=Array.from(fills.children).findIndex(f=>rgb(f)===hex);if(id>=0)return id;let f=make(styles,'fill'),p=make(styles,'patternFill'),g=make(styles,'fgColor'),b=make(styles,'bgColor');p.setAttribute('patternType','solid');g.setAttribute('rgb','FF'+hex);b.setAttribute('indexed','64');p.append(g,b);f.append(p);id=fills.children.length;fills.append(f);fills.setAttribute('count',fills.children.length);return id}function style(old,id){let key=old+':'+id;if(cache.has(key))return cache.get(key);let xf=xfs.children[+old].cloneNode(true);xf.setAttribute('fillId',id);xf.setAttribute('applyFill','1');let n=xfs.children.length;xfs.append(xf);xfs.setAttribute('count',xfs.children.length);cache.set(key,n);return n}let c={rows:S};for(let i=0;i<c.rows.length;i++)for(let d=0;d<31;d++){let cell=cells.get(col(d+2)+(map[i]+6));if(!cell)continue;let old=cell.getAttribute('s')||0,base=xfs.children[+old],fid=+base.getAttribute('fillId')||0,color=dutyColor(k,i,d);if(color)cell.setAttribute('s',style(old,fillId(color)));else if(legacy.has(rgb(fills.children[fid])))cell.setAttribute('s',style(old,0))}}
+async function unzip(buf){let a=new Uint8Array(buf),v=new DataView(buf),end=-1;for(let i=a.length-22;i>=Math.max(0,a.length-65557);i--)if(v.getUint32(i,true)===0x06054b50){end=i;break}if(end<0)throw Error('ExcelのZIP形式を読み取れません');let p=v.getUint32(end+16,true),n=v.getUint16(end+10,true),files=new Map();for(let i=0;i<n;i++){if(v.getUint32(p,true)!==0x02014b50)throw Error('ZIP構造エラー');let method=v.getUint16(p+10,true),size=v.getUint32(p+20,true),l=v.getUint16(p+28,true),ex=v.getUint16(p+30,true),co=v.getUint16(p+32,true),off=v.getUint32(p+42,true),name=dec.decode(a.slice(p+46,p+46+l)),start=off+30+v.getUint16(off+26,true)+v.getUint16(off+28,true),data=a.slice(start,start+size);if(method===8)data=new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());else if(method!==0)throw Error('未対応の圧縮形式');if(crc(data)!==v.getUint32(p+16,true))throw Error('ZIP CRC不一致');files.set(name,data);p+=46+l+ex+co}return files}
+const xn='http://schemas.openxmlformats.org/spreadsheetml/2006/main',rn='http://schemas.openxmlformats.org/officeDocument/2006/relationships';const xml=(f,k)=>{if(!f.has(k))throw Error('Excel内に '+k+' がありません');let d=new DOMParser().parseFromString(dec.decode(f.get(k)),'application/xml');if(d.querySelector('parsererror'))throw Error('XML解析エラー');return d};const elems=(d,n)=>Array.from(d.getElementsByTagNameNS(xn,n));const child=(p,n)=>Array.from(p.children).find(e=>e.localName===n);const make=(d,n)=>d.createElementNS(xn,n);const write=(f,k,d)=>f.set(k,enc.encode(new XMLSerializer().serializeToString(d)));const col=(n)=>{let s='';while(n){n--;s=String.fromCharCode(65+n%26)+s;n=Math.floor(n/26)}return s};const normal=s=>String(s).normalize('NFKC').replace(/\s/g,'');
+async function exportXlsx(){try{const ticket=epoch;if(!activeMonth||!A.length)throw Error('対象月を開いてください');if(A.some(r=>r.some(v=>!v)))throw Error('未配置のセルがあります。自動作成・確認を先に行ってください');if(A.some((r,i)=>r.some((v,d)=>!allowed(i,d,v))))throw Error('勤務希望条件との不一致があります');let src=$('template').files[0];if(!src)throw Error('出力元Excelを選んでください');if(!/\.xlsx$/i.test(src.name)||src.size>12*1024*1024)throw Error('12MB以下のxlsxを選択してください');let [y,m]=activeMonth.split('-').map(Number),files=await unzip(await src.arrayBuffer()),wb=xml(files,'xl/workbook.xml'),rel=xml(files,'xl/_rels/workbook.xml.rels'),ss=xml(files,'xl/sharedStrings.xml');let strings=elems(ss,'si').map(si=>Array.from(si.children).filter(c=>c.localName==='t'||c.localName==='r').map(c=>c.localName==='t'?c.textContent:child(c,'t')?.textContent||'').join(''));let sh=elems(wb,'sheet').find(s=>normal(s.getAttribute('name'))===m+'月日勤');if(!sh)throw Error(m+'月日勤シートがありません。原本を複製した月シートを用意してください');let id=sh.getAttributeNS(rn,'id'),rr=Array.from(rel.documentElement.children).find(r=>r.getAttribute('Id')===id);if(!rr)throw Error('対象シートの参照がありません');let t=rr.getAttribute('Target'),path=t.startsWith('/')?t.slice(1):'xl/'+t,doc=xml(files,path),cells=new Map(elems(doc,'c').map(c=>[c.getAttribute('r'),c]));let val=a=>{let c=cells.get(a);if(!c)return '';let v=child(c,'v')?.textContent||'';return c.getAttribute('t')==='s'?strings[+v]:c.getAttribute('t')==='inlineStr'?child(c,'is')?.textContent:v};if(+val('AH1')!==y||+val('AI1')!==m)throw Error('Excelの対象年月が一致しません（AH1・AI1）');let names=Array.from({length:17},(_,i)=>val('A'+(i+6)));
+if(ticket!==epoch)return;
+const normalized=names.map(normal),appNames=S.map(s=>normal(s.name));
+if(!normal(val('A1')).includes('セントラル')||normal(val('A23'))!=='出勤人数'||normal(val('A24'))!=='休み人数')throw Error('セントラルの勤務表の様式を確認してください');
+const map=appNames.map(n=>normalized.indexOf(n));
+if(new Set(appNames).size!==S.length||appNames.some(n=>!n||normalized.filter(x=>x===n).length>1))throw Error('氏名の重複または空欄があります');
+if(map.includes(-1))throw Error('ExcelのA6〜A22に一致する氏名がありません：'+S.filter((s,i)=>map[i]<0).map(s=>s.name).join('、'));
+const untouched=names.filter((n,i)=>n&&!map.includes(i));
+for(const row of map)for(let d=0;d<31;d++){const c=cells.get(col(d+2)+(row+6));if(!c||child(c,'f'))throw Error('勤務欄に数式または欠損があります。様式を確認してください')}
+if(!confirm(activeMonth+' 日勤案（要確認 '+problems.length+'件）\n次の職員の既存の日勤欄と担当色をコピー内で置き換えます。\n'+S.map(s=>s.name).join('、')+'\n変更しない職員：'+(untouched.join('、')||'なし')+'\n担当条件を確認しましたか？'))return;
+function set(a,v){let c=cells.get(a);if(!c)throw Error('対象セルが存在しません：'+a);for(let e of Array.from(c.children))if(['f','v','is'].includes(e.localName))e.remove();c.removeAttribute('t');if(v!==''){c.setAttribute('t','inlineStr');let q=make(doc,'is'),r=make(doc,'t');r.textContent=v;q.append(r);c.append(q)}}
+for(let i=0;i<S.length;i++){let row=map[i]+6;for(let d=0;d<31;d++){let v=d<N?A[i][d]:'',text=v==='休'?(W[key(i,d)]==='休'?'◎':'〇'):v==='有'?'有':v?label(v,i).replace(' ','\n').replace('～','\n'):'';set(col(d+2)+row,text)}}
+let styles=xml(files,'xl/styles.xml'),fonts=elems(styles,'fonts')[0],xfs=elems(styles,'cellXfs')[0],memo=new Map();function headerStyle(old,color){let k=old+':'+color;if(memo.has(k))return memo.get(k);let xf=xfs.children[+old].cloneNode(true),font=fonts.children[+xf.getAttribute('fontId')].cloneNode(true);let c=child(font,'color');if(!c){c=make(styles,'color');font.append(c)}for(let a of Array.from(c.attributes))c.removeAttribute(a.name);c.setAttribute('rgb',color);let fi=fonts.children.length;fonts.append(font);fonts.setAttribute('count',fonts.children.length);xf.setAttribute('fontId',fi);xf.setAttribute('applyFont','1');let si=xfs.children.length;xfs.append(xf);xfs.setAttribute('count',xfs.children.length);memo.set(k,si);return si}for(let d=0;d<N;d++){let color=publicHoliday(d)||date(d).getDay()===0?'FFC00000':date(d).getDay()===6?'FF1555A4':'FF000000';for(let r of [4,5]){let c=cells.get(col(d+2)+r);if(c)c.setAttribute('s',headerStyle(c.getAttribute('s')||0,color))}}
+applyDutyFills(styles,cells,false,map);applyMeetingFills(styles,cells,activeMonth);
+let calc=elems(wb,'calcPr')[0];if(calc){calc.setAttribute('fullCalcOnLoad','1');calc.setAttribute('forceFullCalc','1');calc.setAttribute('calcMode','auto')}for(const c of elems(doc,'c'))if(child(c,'f'))child(c,'v')?.remove();write(files,path,doc);write(files,'xl/styles.xml',styles);write(files,'xl/workbook.xml',wb);let blob=zip(files),a=document.createElement('a'),url=URL.createObjectURL(blob);a.href=url;a.download=`セントラル日勤_${activeMonth}_法人用_案.xlsx`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);$('autoExportStatus').textContent='Excelコピーを出力しました。Excelで集計・印刷を確認してください。'}catch(e){$('autoExportStatus').textContent='Excel出力エラー：'+e.message;}}
+$('copyExcel').onclick=exportXlsx;
 })();
 </script></body></html>
+
