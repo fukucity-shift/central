@@ -1,7 +1,36 @@
 <!doctype html>
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; connect-src https://onjghqboxbceaktuiryr.supabase.co; base-uri 'none'; form-action 'none'"><title>セントラル 管理者用</title>
-<style>*{box-sizing:border-box}body{background:#edf2f5;color:#183047;margin:0;font:16px system-ui,sans-serif}main{max-width:850px;margin:auto;padding:16px}header,section{border-radius:12px;padding:20px;margin-bottom:14px}header{color:white;background:#173c55}header h1{font-size:23px;margin:0 0 6px}section{background:white;border:1px solid #d6e0e6}h2{font-size:19px;margin:0 0 12px}label{display:block;margin:12px 0 6px;font-weight:600}input,button,select{font:inherit;padding:12px;border-radius:7px;border:1px solid #aabac6}input,select{width:100%;background:white;color:#183047}button{cursor:pointer;background:#176c80;color:white;border-color:#176c80;font-weight:600;margin-top:12px;min-height:44px}button.secondary{background:white;color:#183047;border-color:#aabac6}button:disabled{opacity:.5;cursor:default}p{line-height:1.6}small,.muted{color:#526672}.warn{color:#8b4a11;background:#fff4dd;padding:12px;border-radius:7px}.err{color:#a22222}.ok{color:#146340}.row{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}img{width:200px;max-width:100%;height:200px;object-fit:contain}table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:9px;text-align:left;border-bottom:1px solid #d6e0e6;vertical-align:top;overflow-wrap:anywhere}th{background:#edf2f5}details{margin:10px 0}code{overflow-wrap:anywhere;user-select:all} [hidden]{display:none!important}#planner{background:#f2f8fa;padding:16px;border:1px solid #d2e3e8;border-radius:10px}summary{cursor:pointer;font-weight:600;padding:8px 0}#limits label{display:flex;align-items:center;gap:8px;justify-content:space-between}#limits input{width:85px}#grid,#issues{overflow:auto;max-height:55vh}#issues{max-height:170px}#warnings{color:#914313}#grid th{position:sticky;top:0;background:#183e54;color:white;z-index:1;white-space:nowrap}#grid tr>:first-child{position:sticky;left:0;background:#e2edf1;color:#183e54;z-index:2;min-width:108px;max-width:150px}#grid th:first-child{z-index:3}#grid td{padding:4px;background:white;vertical-align:middle}#grid select{width:162px;padding:8px;font-size:13px}#grid .rest{background:#eff1f5}#grid .early{background:#dff4ef}#grid .late{background:#fff0d6}#grid .holiday{background:#8b4053}#skip,#planStatus{margin-top:8px;overflow-wrap:anywhere}#draft[hidden]{display:none}</style></head>
-<body><main><header><h1>セントラル 管理者用</h1>日勤・管理者用 v5</header><p id="message" role="status"></p>
+<style>*{box-sizing:border-box}body{background:#edf2f5;color:#183047;margin:0;font:16px system-ui,sans-serif}main{max-width:850px;margin:auto;padding:16px}header,section{border-radius:12px;padding:20px;margin-bottom:14px}header{color:white;background:#173c55}header h1{font-size:23px;margin:0 0 6px}section{background:white;border:1px solid #d6e0e6}h2{font-size:19px;margin:0 0 12px}label{display:block;margin:12px 0 6px;font-weight:600}input,button,select{font:inherit;padding:12px;border-radius:7px;border:1px solid #aabac6}input,select{width:100%;background:white;color:#183047}button{cursor:pointer;background:#176c80;color:white;border-color:#176c80;font-weight:600;margin-top:12px;min-height:44px}button.secondary{background:white;color:#183047;border-color:#aabac6}button:disabled{opacity:.5;cursor:default}p{line-height:1.6}small,.muted{color:#526672}.warn{color:#8b4a11;background:#fff4dd;padding:12px;border-radius:7px}.err{color:#a22222}.ok{color:#146340}.row{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}img{width:200px;max-width:100%;height:200px;object-fit:contain}table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:9px;text-align:left;border-bottom:1px solid #d6e0e6;vertical-align:top;overflow-wrap:anywhere}th{background:#edf2f5}details{margin:10px 0}code{overflow-wrap:anywhere;user-select:all} [hidden]{display:none!important}#planner{background:#f2f8fa;padding:16px;border:1px solid #d2e3e8;border-radius:10px}summary{cursor:pointer;font-weight:600;padding:8px 0}#limits label{display:flex;align-items:center;gap:8px;justify-content:space-between}#limits input{width:85px}#grid,#issues{overflow:auto;max-height:55vh}#issues{max-height:170px}#warnings{color:#914313}#grid th{position:sticky;top:0;background:#183e54;color:white;z-index:1;white-space:nowrap}#grid tr>:first-child{position:sticky;left:0;background:#e2edf1;color:#183e54;z-index:2;min-width:108px;max-width:150px}#grid th:first-child{z-index:3}#grid td{padding:4px;background:white;vertical-align:middle}#grid select{width:162px;padding:8px;font-size:13px}#grid .rest{background:#eff1f5}#grid .early{background:#dff4ef}#grid .late{background:#fff0d6}#grid .holiday{background:#8b4053}#skip,#planStatus{margin-top:8px;overflow-wrap:anywhere}#draft[hidden]{display:none}
+body{font-size:18px;line-height:1.5}
+main:has(#dashboard:not([hidden])){max-width:none;padding:12px}
+#dashboard{padding:16px}
+#dashboard h2,header h1{font-size:25px}
+#dashboard h3{font-size:22px}
+table{font-size:18px}
+#staffForm,#pinForm,#detailPerson,#detailMonth{max-width:720px}
+#planner{padding:12px}
+#grid{max-height:70vh;border:1px solid #c7d6de;border-radius:8px;scroll-padding:65px 0 0 148px}
+#grid table{border-collapse:separate;border-spacing:0}
+#grid th,#grid td{text-align:center;border-right:1px solid #d7e3e9}
+#grid th{padding:9px 4px}
+#grid th small{display:block;color:white}
+#grid tr>:first-child{min-width:136px;font-weight:700;text-align:left;padding:8px}
+#grid td:not(:first-child){vertical-align:top;padding:4px;min-width:146px}
+#grid .shiftChoice{position:relative;display:flex;flex-direction:column;justify-content:center;min-height:66px;border:1px solid #a5bbc7;border-radius:7px;font-weight:700;background-color:#fff}
+#grid .shiftChoice.rest{background:#eff1f5}
+#grid .shiftChoice.early{background:#dff4ef}
+#grid .shiftChoice.late{background:#fff0d6}
+#grid .shiftChoice:focus-within,#grid .shiftChoice:hover{outline:3px solid #15718b;outline-offset:-2px}
+#grid .shiftChoice:after{content:"";position:absolute;right:9px;top:12px;border:solid #365e70;border-width:0 2px 2px 0;transform:rotate(45deg);width:6px;height:6px;pointer-events:none}
+#grid .shiftChoice b{font-size:19px;padding:0 15px;line-height:1.3}
+#grid .shiftChoice span{font:600 18px/1.5 Arial,sans-serif;white-space:nowrap}
+#grid select{width:100%;height:100%;inset:0;position:absolute;opacity:0;cursor:pointer;font-size:18px}
+#grid small{font-size:16px;line-height:1.4}
+#grid td small{display:block;padding-top:4px;color:#29485b}
+#limits{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:0 24px}
+@media(max-width:700px){main:has(#dashboard:not([hidden])),#dashboard,#planner{padding:6px}#grid tr>:first-child{min-width:88px;max-width:100px;font-size:16px}#grid{scroll-padding-left:100px}table{font-size:16px}td,th{padding:6px}}
+</style></head>
+<body><main><header><h1>セントラル 管理者用</h1>日勤・管理者用 v6</header><p id="message" role="status"></p>
 <section id="login"><h2>管理者ログイン</h2><form id="loginform"><label for="email">メールアドレス</label><input id="email" type="email" required autocomplete="username"><label for="password">パスワード</label><input id="password" type="password" required autocomplete="current-password"><button>ログイン</button></form><p class="muted">Supabase本体のログインとは別の管理者アカウントです。</p></section>
 <section id="mfa" hidden><h2>二段階認証</h2><div id="enrollment" hidden><p class="warn">認証アプリを開き、QRコードを読み取ってください。QRコードや設定キーを撮影・共有しないでください。</p><button id="enroll" type="button">認証アプリを登録</button><div id="secretbox" hidden><img id="qr" alt="認証アプリ登録用QRコード" hidden><details><summary>手動入力する場合</summary><code id="secret"></code></details></div></div><form id="verifyform" hidden><label for="code">認証アプリの6桁コード</label><input id="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required><button>認証する</button></form><button class="secondary" id="back">ログアウト</button></section>
 <section id="dashboard" hidden><div class="row"><h2>勤務希望 管理者メニュー</h2><button class="secondary" id="logout">ログアウト</button></div><p class="ok">管理者認証済み</p><p class="warn">試験版です。仮職員だけで検証してください。日勤のシフト案はExcelに保存できます。</p><button id="reload" class="secondary">再読み込み</button><h3>職員一覧</h3><table><thead><tr><th>職員名</th><th>状態</th></tr></thead><tbody id="staff"></tbody></table><h3>職員登録・変更（試験運用）</h3><form id="staffForm"><label for="editStaff">対象職員</label><select id="editStaff"><option value="">新規登録</option></select><label for="staffCode">職員コード</label><input id="staffCode" maxlength="64" required><label for="staffName">職員名</label><input id="staffName" maxlength="100" required><label for="staffRole">勤務区分</label><select id="staffRole" required><option value="employee">社員</option><option value="part">パート</option><option value="director">施設長</option><option value="service">サービス管理責任者</option><option value="deputy">施設長代理</option><option value="island">アイランド勤務</option></select><label for="staffBlank">希望の空欄の扱い</label><select id="staffBlank"><option value="true">出勤可能</option><option value="false">出勤不可</option></select><label for="staffActive">利用状態</label><select id="staffActive"><option value="true">有効</option><option value="false">無効（ログイン停止）</option></select><button type="submit">職員情報を保存</button></form><h3>職員PINの設定・再設定</h3><form id="pinForm"><p class="muted">上の対象職員を選択してください。設定済みPINを表示することはできません。</p><label for="newPin">新しい4桁のPIN</label><input id="newPin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" required><label for="confirmPin">確認入力</label><input id="confirmPin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" required><button type="submit">PINを設定</button></form><h3>受付状況</h3><table><thead><tr><th>対象月</th><th>受付</th><th>提出数</th></tr></thead><tbody id="periods"></tbody></table><h3>勤務希望と日勤シフト</h3><label for="detailMonth">対象月</label><select id="detailMonth"></select><p id="detailSummary" class="muted"></p>
@@ -222,7 +251,7 @@ function review(){
 function render(){
  $('planStatus').textContent='';$('draft').hidden=false;$('planTitle').textContent=activeMonth+' 日勤案';
  const table=$('planTable');table.replaceChildren();let head=table.createTHead().insertRow();head.append(node('th','職員'));
- for(let d=0;d<N;d++){let th=node('th',day(d)+' '+meeting(d));if(holiday(d))th.className='holiday';head.append(th)}
+ for(let d=0;d<N;d++){let th=node('th',day(d));if(meeting(d))th.append(node('small',meeting(d)));if(holiday(d))th.className='holiday';head.append(th)}
  const body=table.createTBody();
  S.forEach((s,i)=>{
   let row=body.insertRow();row.insertCell().textContent=s.name;
@@ -231,9 +260,18 @@ function render(){
    sel.setAttribute('aria-label',s.name+' '+day(d));
    for(let x of opts(i))if(x&&allowed(i,d,x))sel.add(new Option(label(x,i),x));
    sel.value=v;
-   const color=()=>sel.className=off(sel.value)?'rest':type(sel.value)==='E'?'early':type(sel.value)==='L'?'late':'';
-   color();sel.onchange=()=>{A[i][d]=sel.value;color();review()};
-   td.append(sel);if(w)td.append(node('small',wishLabels[w]));
+   const box=node('div'),place=node('b'),hours=node('span');
+   place.setAttribute('aria-hidden','true');hours.setAttribute('aria-hidden','true');
+   box.append(place,hours,sel);td.append(box);
+   const paint=()=>{
+    const x=sel.value,t=type(x);
+    box.className='shiftChoice '+(off(x)?'rest':t==='E'?'early':t==='L'?'late':'');
+    const full=label(x,i),parts=full.split(' ');
+    place.textContent=x==='休'?'休み':x==='有'?'有給':x==='管N'?'通常':parts[0];
+    hours.textContent=off(x)?'':parts[parts.length-1].replace('～','–');
+   };
+   paint();sel.onchange=()=>{A[i][d]=sel.value;paint();review()};
+   if(w)td.append(node('small',({E:'午前希望',L:'午後希望',N:'通常のみ',X:'ヤンキース'})[w]||wishLabels[w]));
   })
  });review();$('grid').scrollLeft=0;
 }
