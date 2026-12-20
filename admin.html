@@ -35,8 +35,35 @@ table{font-size:18px}
 #grid .job{display:block;font-size:16px;font-weight:bold;color:#141414;border-radius:4px}
 #grid .job0{background:#ff0000}#grid .job1{background:#ffc000}#grid .job2{background:#7030a0;color:white}#grid .job3{background:#ffff00}
 #jobsView{overflow:auto;max-height:50vh}#jobsView table{min-width:650px}#jobsView th{position:sticky;top:0}#template{max-width:550px}
+ 
+.wishNav,.wishStats,.wishTop{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.wishNav button{margin:0;padding:9px 15px}
+.wishNav select{flex:1;min-width:180px}
+.wishTop{margin:18px 0 4px;justify-content:space-between}
+.wishTop strong{font-size:21px}
+#detailContents p{margin:5px 0 10px;overflow-wrap:anywhere;white-space:pre-wrap}
+.wishStats{margin:10px 0}
+.wishStats span{padding:6px 12px;border-radius:6px;font-weight:600}
+.wishScroll{overflow:auto;border:1px solid #ccd9e1;border-radius:9px}
+.wishCal{table-layout:fixed;min-width:850px;font-size:16px}
+.wishCal th{text-align:center;padding:7px;background:#203f55;color:white}
+.wishCal th:first-child{background:#903d50}.wishCal th:last-child{background:#285b8b}
+.wishCal td{border:1px solid #ccd9e1;padding:6px 9px;height:86px;line-height:1.4;background:white}
+.wishCal b{display:block;color:#233c51}.wishCal .sun{color:#ab1836}.wishCal .sat{color:#18579e}
+.wishCal strong,.wishCal span{display:block}
+.wishCal .note{margin-top:4px;border-top:1px solid #0002;padding-top:4px;white-space:pre-wrap;color:#243e52}
+.wishCal .pad{background:#f7fafc}
+#detailContents .rest{background:#ffe5e6;color:#911b31}
+#detailContents .paid{background:#eee6fc;color:#60349d}
+#detailContents .am{background:#dff1ff;color:#124e80}
+#detailContents .pm{background:#ffefd8;color:#874206}
+#detailContents .normal{background:#d7f5ee;color:#105d50}
+#detailContents .ym{background:#e2f1d6;color:#315923}
+#detailContents .closed{background:#e5e9ed;color:#53606b}
+#detailContents .open{background:#f0f7ff;color:#335678}
+@media(max-width:600px){.wishNav select{flex-basis:100%}.wishNav button{flex:1}.wishStats span{font-size:15px}}
 </style></head>
-<body><main><header><h1>セントラル 管理者用</h1>日勤・管理者用 v13</header><p id="message" role="status"></p>
+<body><main><header><h1>セントラル 管理者用</h1>日勤・管理者用 v14</header><p id="message" role="status"></p>
 <section id="login"><h2>管理者ログイン</h2><form id="loginform"><label for="email">メールアドレス</label><input id="email" type="email" required autocomplete="username"><label for="password">パスワード</label><input id="password" type="password" required autocomplete="current-password"><button>ログイン</button></form><p class="muted">ログインに成功すると、このブラウザにメールアドレスだけを記憶します。<br>Supabase本体のログインとは別の管理者アカウントです。</p></section>
 <section id="mfa" hidden><h2>二段階認証</h2><div id="enrollment" hidden><p class="warn">認証アプリを開き、QRコードを読み取ってください。QRコードや設定キーを撮影・共有しないでください。</p><button id="enroll" type="button">認証アプリを登録</button><div id="secretbox" hidden><img id="qr" alt="認証アプリ登録用QRコード" hidden><details><summary>手動入力する場合</summary><code id="secret"></code></details></div></div><form id="verifyform" hidden><label for="code">認証アプリの6桁コード</label><input id="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required><button>認証する</button></form><button class="secondary" id="back">ログアウト</button></section>
 <section id="dashboard" hidden><div class="row"><h2>勤務希望 管理者メニュー</h2><button class="secondary" id="logout">ログアウト</button></div><p class="ok">管理者認証済み</p><p class="warn">職員用の一覧にはPIN設定済みの有効な職員が表示されます。日勤のシフト案はExcelに保存できます。</p><button id="reload" class="secondary">再読み込み</button><h3>職員一覧</h3><table><thead><tr><th>職員名</th><th>状態</th></tr></thead><tbody id="staff"></tbody></table><h3>職員登録・変更</h3><form id="staffForm"><label for="editStaff">対象職員</label><select id="editStaff"><option value="">新規登録</option></select><label for="staffCode" id="staffCodeLabel">職員コード</label><input id="staffCode" maxlength="64" required><label for="staffName">職員名</label><input id="staffName" maxlength="100" required><label for="staffRole">勤務区分</label><select id="staffRole" required><option value="employee">社員</option><option value="part">パート</option><option value="director">施設長</option><option value="service">サービス管理責任者</option><option value="deputy">施設長代理</option><option value="island">アイランド勤務</option></select><label for="staffDuty">入浴・買物の担当条件</label><select id="staffDuty"><option value="both">入浴・買物</option><option value="shop">買物のみ</option><option value="first">買物優先</option><option value="none">対象外</option></select><label for="staffBlank">希望の空欄の扱い</label><select id="staffBlank"><option value="true">出勤可能</option><option value="false">出勤不可</option></select><label for="staffActive">利用状態</label><select id="staffActive"><option value="true">有効</option><option value="false">無効（ログイン停止）</option></select><button type="submit">職員情報を保存</button></form><h3>職員PINの設定・再設定</h3><form id="pinForm"><p class="muted">上の対象職員を選択してください。設定済みPINを表示することはできません。</p><label for="newPin">新しい4桁のPIN</label><input id="newPin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" required><label for="confirmPin">確認入力</label><input id="confirmPin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" required><button type="submit">PINを設定</button></form><h3>受付状況</h3><table><thead><tr><th>対象月</th><th>受付</th><th>提出数</th></tr></thead><tbody id="periods"></tbody></table><h3>勤務希望と日勤シフト</h3><label for="detailMonth">対象月</label><select id="detailMonth"></select><p id="detailSummary" class="muted"></p>
@@ -58,7 +85,7 @@ table{font-size:18px}
 <details><summary>法人のExcel勤務表に反映</summary>
 <p>対象月の「○月日勤」がある勤務表を選択してください。氏名が一致した職員の日勤欄だけをコピーに反映します。原本は変更しません。ファイルはこの端末内で処理します。</p>
 <input type="file" id="template" accept=".xlsx" aria-label="法人勤務表"><button id="copyExcel">勤務表のコピーを出力</button><p role="status" id="autoExportStatus"></p></details></div></div>
-<h3>職員別の勤務希望</h3><div style="overflow-x:auto"><table><thead><tr><th>職員</th><th>提出状況</th><th>提出日時（日本時間）</th></tr></thead><tbody id="detailStaff"></tbody></table></div><label for="detailPerson">希望内容を確認する職員</label><select id="detailPerson"></select><div id="detailContents" aria-live="polite"></div></section>
+<h3>職員別の勤務希望</h3><div style="overflow-x:auto"><table><thead><tr><th>職員</th><th>提出状況</th><th>提出日時（日本時間）</th></tr></thead><tbody id="detailStaff"></tbody></table></div><label for="detailPerson">希望内容を確認する職員</label><div class="wishNav"><select id="detailPerson"></select><button class="secondary" type="button" id="prevPerson">前の職員</button><button class="secondary" type="button" id="nextPerson">次の職員</button></div><div id="detailContents" aria-live="polite"></div></section>
 <footer class="muted">福City・セントラル｜管理者専用・試験版</footer></main>
 <script>
 'use strict';
@@ -128,16 +155,60 @@ function fillDetailPeople(){preparePlan();
  for(const p of people){const row=rows.find(r=>r.staff_id===p.id),status=row?.submitted_at?'提出済み':row?'下書き・未提出':'未入力';const name=p.display_name+(p.active?'':'（無効）');cells($('detailStaff'),[name,status,dateLabel(row?.submitted_at)]);person.add(new Option(name,p.id))}
  if(people.some(p=>p.id===prev))person.value=prev;else if(people.length===1)person.value=people[0].id;renderDetail();
 }
+const holidayData={"2026-01":[1,12],"2026-02":[11,23],"2026-03":[20],"2026-04":[29],"2026-05":[3,4,5,6],"2026-07":[20],"2026-08":[11],"2026-09":[21,22,23],"2026-10":[12],"2026-11":[3,23],"2027-01":[1,11],"2027-02":[11,23],"2027-03":[21,22],"2027-04":[29],"2027-05":[3,4,5],"2027-07":[19],"2027-08":[11],"2027-09":[20,23],"2027-10":[11],"2027-11":[3,23]};
+function movePerson(step){
+ const sel=$('detailPerson'),count=sel.options.length-1;
+ if(count<1)return;
+ sel.selectedIndex=sel.selectedIndex<1?(step>0?1:count):1+(sel.selectedIndex-1+step+count)%count;
+ renderDetail()
+}
+$('prevPerson').onclick=()=>movePerson(-1);
+$('nextPerson').onclick=()=>movePerson(1);
 function renderDetail(){
- const dest=$('detailContents');dest.replaceChildren();const p=periodRows.find(x=>x.id===$('detailMonth').value),id=$('detailPerson').value;if(!p||!id)return;
+ const dest=$('detailContents');dest.replaceChildren();
+ const p=periodRows.find(x=>x.id===$('detailMonth').value),id=$('detailPerson').value;
+ if(!p||!id)return;
  const r=submissionRows.find(x=>x.period_id===p.id&&x.staff_id===id),cfg=configRows.find(x=>x.staff_id===id),st=staffRows.find(x=>x.id===id);
- function para(t){const el=document.createElement('p');el.textContent=t;dest.append(el)}
- para((st?.display_name||'')+'：'+(r?.submitted_at?'提出済み':r?'下書き（正式提出前）':'未入力'));
- if(!r){para('保存された希望はありません。');return}
- para('最終更新：'+dateLabel(r.updated_at));para('空欄の扱い：'+(cfg?.blank_means_available===true?'出勤可能（現在の職員設定）':cfg?.blank_means_available===false?'出勤不可（現在の職員設定）':'未確認'));
- const table=document.createElement('table'),head=document.createElement('thead'),body=document.createElement('tbody');const tr=document.createElement('tr');for(const x of ['日付','希望','日別備考']){const th=document.createElement('th');th.textContent=x;tr.append(th)}head.append(tr);table.append(head,body);
- const [y,m]=p.month_start.split('-').map(Number),last=new Date(y,m,0).getDate();for(let day=1;day<=last;day++){const code=r.preferences?.[String(day)]||'',note=r.monthly_settings?.day_notes?.[String(day)]||'';cells(body,[m+'/'+day+'（'+'日月火水木金土'[new Date(y,m-1,day).getDay()]+'）',code?(wishText(code,cfg?.settings?.role)||'不明な区分'):'空欄',note])}
- dest.append(table);para('月全体の備考：'+(r.notes||'なし'));
+ function add(parent,tag,text='',cls=''){
+  const el=document.createElement(tag);el.textContent=text;el.className=cls;parent.append(el);return el
+ }
+ const [y,m]=p.month_start.split('-').map(Number),month=p.month_start.slice(0,7);
+ const title=y+'年'+m+'月　'+(st?.display_name||'')+'さんの勤務希望';
+ const top=add(dest,'div','','wishTop');add(top,'strong',title);
+ add(top,'span',r?(r.submitted_at?'提出済み':'下書き（未提出）')+'　最終更新 '+dateLabel(r.updated_at):'未入力',r?.submitted_at?'ok':'muted');
+ if(!r){add(dest,'p','保存された希望はありません。');return}
+ const blank=cfg?.blank_means_available,part=cfg?.settings?.role==='part';
+ add(dest,'p','空欄は'+(blank===false?'出勤不可':blank===true?'出勤可能':'扱い未確認')+'（現在の職員設定）','muted');
+ const items=new Map([
+  ['休',['希望休','rest']],['有',['有給','paid']],['E',['午前希望','am',part?'7:30〜13:00':'7:30〜16:30']],
+  ['L',['午後希望','pm',part?'13:30〜19:00':'10:00〜19:00']],['N',['通常希望','normal','9:00〜18:00']],
+  ['X',['ヤンキース','ym','9:00〜18:00']],['Y',['出勤可能','open']]
+ ]);
+ const stats=add(dest,'div','','wishStats'),counts=new Map();
+ const wrap=add(dest,'div','','wishScroll'),table=add(wrap,'table','','wishCal');
+ table.setAttribute('aria-label',title);
+ const head=add(add(table,'thead'),'tr'),body=add(table,'tbody');
+ for(const w of '日月火水木金土')add(head,'th',w).setAttribute('scope','col');
+ const first=new Date(y,m-1,1).getDay(),last=new Date(y,m,0).getDate();
+ let row;
+ for(let j=0;j<Math.ceil((first+last)/7)*7;j++){
+  const dow=j%7,d=j-first+1;
+  if(!dow)row=add(body,'tr');
+  if(d<1||d>last){add(row,'td','','pad');continue}
+  const code=r.preferences?.[d]||'',note=r.monthly_settings?.day_notes?.[d]||'';
+  const holiday=(holidayData[month]||[]).includes(d);
+  const [name,cls,time]=items.get(code)||(code?['不明な区分','err']:blank===false?['出勤不可','closed']:['','']);
+  const cell=add(row,'td','',cls);
+  add(cell,'b',d+(holiday?' 祝':''),holiday||!dow?'sun':dow===6?'sat':'');
+  if(name)add(cell,'strong',name);
+  if(time)add(cell,'span',time);
+  if(note)add(cell,'span',note,'note');
+  if(code)counts.set(code,(counts.get(code)||0)+1)
+ }
+ for(const [code,[name,cls]] of items){
+  if(counts.has(code)||['休','有','E','L'].includes(code))add(stats,'span',name+' '+(counts.get(code)||0)+'日',cls)
+ }
+ add(dest,'p','月全体の備考　'+(r.notes||'なし'))
 }
 $('detailMonth').onchange=fillDetailPeople;$('detailPerson').onchange=renderDetail;
 
@@ -259,7 +330,7 @@ window.addEventListener('pagehide',reset);
 
 ;(()=>{
 const key=(i,d)=>i+','+d;const off=v=>!v||v==='休'||v==='有';const type=v=>v?.slice(1,2);const opts=i=>['','休','有',...(role(i)==='island'?['IM']:role(i)==='service'?['管N']:role(i)==='director'?['管N','AE','BE','CE','AL','BL','CL']:['AE','BE','CE','AL','BL','CL',...(isPart(i)?[]:['CN','CM',...(role(i)==='deputy'?['YM']:[])])])];function label(v,i){if(!v||v==='休'||v==='有')return v||'未配置';let t=type(v),p=isPart(i);return (v[0]==='管'?'':v[0]==='I'?'アイランド ':v[0]==='Y'?'ヤンキース ':v[0]+'棟 ')+({E:p?'7:30～13:00':'7:30～16:30',L:p?'13:30～19:00':'10:00～19:00',N:'8:00～17:00',M:'9:00～18:00'}[t]||'');}function date(d){let [y,m]=activeMonth.split('-').map(Number);return new Date(y,m-1,d+1)}function publicHoliday(d){return (holidayData[activeMonth]||[]).includes(d+1)}function holiday(d){return [0,6].includes(date(d).getDay())||publicHoliday(d)}
-const holidayData={"2026-01":[1,12],"2026-02":[11,23],"2026-03":[20],"2026-04":[29],"2026-05":[3,4,5,6],"2026-07":[20],"2026-08":[11],"2026-09":[21,22,23],"2026-10":[12],"2026-11":[3,23],"2027-01":[1,11],"2027-02":[11,23],"2027-03":[21,22],"2027-04":[29],"2027-05":[3,4,5],"2027-07":[19],"2027-08":[11],"2027-09":[20,23],"2027-10":[11],"2027-11":[3,23]};
+
 function allowed(i,d,v){let w=W[key(i,d)];if(w==='X'&&v==='休')return role(i)!=='deputy';if(w==='X')return role(i)==='deputy'&&v==='YM';if(v==='有'&&w!=='有')return false;if(v==='YM')return false;if(w==='休'||w==='有')return v===w;if(!v||v==='休')return true;if(S[i].inputMode==='listed'&&!['Y','E','L','N','e','l'].includes(w))return false;if(w==='E'||w==='L')return type(v)===w;if(w==='N')return v==='CM'&&['employee','deputy'].includes(role(i));return true}
 const roleLabels={director:'施設長',service:'サビ管',deputy:'施設長代理',employee:'社員',part:'パート',island:'アイランド契約社員'};
 function runLimit(i){return role(i)==='director'?5:4}
