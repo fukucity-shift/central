@@ -63,10 +63,10 @@ table{font-size:18px}
 #detailContents .open{background:#f0f7ff;color:#335678}
 @media(max-width:600px){.wishNav select{flex-basis:100%}.wishNav button{flex:1}.wishStats span{font-size:15px}}
 </style></head>
-<body><main><header><h1>セントラル 管理者用</h1>日勤・管理者用 v14</header><p id="message" role="status"></p>
+<body><main><header><h1>セントラル 管理者用</h1>日勤・管理者用 v15</header><p id="message" role="status"></p>
 <section id="login"><h2>管理者ログイン</h2><form id="loginform"><label for="email">メールアドレス</label><input id="email" type="email" required autocomplete="username"><label for="password">パスワード</label><input id="password" type="password" required autocomplete="current-password"><button>ログイン</button></form><p class="muted">ログインに成功すると、このブラウザにメールアドレスだけを記憶します。<br>Supabase本体のログインとは別の管理者アカウントです。</p></section>
 <section id="mfa" hidden><h2>二段階認証</h2><div id="enrollment" hidden><p class="warn">認証アプリを開き、QRコードを読み取ってください。QRコードや設定キーを撮影・共有しないでください。</p><button id="enroll" type="button">認証アプリを登録</button><div id="secretbox" hidden><img id="qr" alt="認証アプリ登録用QRコード" hidden><details><summary>手動入力する場合</summary><code id="secret"></code></details></div></div><form id="verifyform" hidden><label for="code">認証アプリの6桁コード</label><input id="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required><button>認証する</button></form><button class="secondary" id="back">ログアウト</button></section>
-<section id="dashboard" hidden><div class="row"><h2>勤務希望 管理者メニュー</h2><button class="secondary" id="logout">ログアウト</button></div><p class="ok">管理者認証済み</p><p class="warn">職員用の一覧にはPIN設定済みの有効な職員が表示されます。日勤のシフト案はExcelに保存できます。</p><button id="reload" class="secondary">再読み込み</button><h3>職員一覧</h3><table><thead><tr><th>職員名</th><th>状態</th></tr></thead><tbody id="staff"></tbody></table><h3>職員登録・変更</h3><form id="staffForm"><label for="editStaff">対象職員</label><select id="editStaff"><option value="">新規登録</option></select><label for="staffCode" id="staffCodeLabel">職員コード</label><input id="staffCode" maxlength="64" required><label for="staffName">職員名</label><input id="staffName" maxlength="100" required><label for="staffRole">勤務区分</label><select id="staffRole" required><option value="employee">社員</option><option value="part">パート</option><option value="director">施設長</option><option value="service">サービス管理責任者</option><option value="deputy">施設長代理</option><option value="island">アイランド勤務</option></select><label for="staffDuty">入浴・買物の担当条件</label><select id="staffDuty"><option value="both">入浴・買物</option><option value="shop">買物のみ</option><option value="first">買物優先</option><option value="none">対象外</option></select><label for="staffBlank">希望の空欄の扱い</label><select id="staffBlank"><option value="true">出勤可能</option><option value="false">出勤不可</option></select><label for="staffActive">利用状態</label><select id="staffActive"><option value="true">有効</option><option value="false">無効（ログイン停止）</option></select><button type="submit">職員情報を保存</button></form><h3>職員PINの設定・再設定</h3><form id="pinForm"><p class="muted">上の対象職員を選択してください。設定済みPINを表示することはできません。</p><label for="newPin">新しい4桁のPIN</label><input id="newPin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" required><label for="confirmPin">確認入力</label><input id="confirmPin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" required><button type="submit">PINを設定</button></form><h3>受付状況</h3><table><thead><tr><th>対象月</th><th>受付</th><th>提出数</th></tr></thead><tbody id="periods"></tbody></table><h3>勤務希望と日勤シフト</h3><label for="detailMonth">対象月</label><select id="detailMonth"></select><p id="detailSummary" class="muted"></p>
+<section id="dashboard" hidden><div class="row"><h2>勤務希望 管理者メニュー</h2><button class="secondary" id="logout">ログアウト</button></div><p class="ok">管理者認証済み</p><p class="warn">職員用の一覧にはPIN設定済みの有効な職員が表示されます。日勤のシフト案はExcelに保存できます。</p><button id="reload" class="secondary">再読み込み</button><h3>職員一覧</h3><table><thead><tr><th>職員名</th><th>状態</th></tr></thead><tbody id="staff"></tbody></table><h3>職員登録・変更</h3><form id="staffForm"><label for="editStaff">対象職員</label><select id="editStaff"><option value="">新規登録</option></select><label for="staffName">職員名</label><input id="staffName" maxlength="100" required><label for="staffRole">勤務区分</label><select id="staffRole" required><option value="employee">社員</option><option value="part">パート</option><option value="director">施設長</option><option value="service">サービス管理責任者</option><option value="deputy">施設長代理</option><option value="island">アイランド勤務</option></select><label for="staffDuty">入浴・買物の担当条件</label><select id="staffDuty"><option value="both">入浴・買物</option><option value="shop">買物のみ</option><option value="first">買物優先</option><option value="none">対象外</option></select><label for="staffBlank">希望の空欄の扱い</label><select id="staffBlank"><option value="true">出勤可能</option><option value="false">出勤不可</option></select><label for="staffActive">利用状態</label><select id="staffActive"><option value="true">有効</option><option value="false">無効（ログイン停止）</option></select><button type="submit">職員情報を保存</button></form><h3>職員PINの設定・再設定</h3><form id="pinForm"><p class="muted">上の対象職員を選択してください。設定済みPINを表示することはできません。</p><label for="newPin">新しい4桁のPIN</label><input id="newPin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" required><label for="confirmPin">確認入力</label><input id="confirmPin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" required><button type="submit">PINを設定</button></form><h3>受付状況</h3><table><thead><tr><th>対象月</th><th>受付</th><th>提出数</th></tr></thead><tbody id="periods"></tbody></table><h3>勤務希望と日勤シフト</h3><label for="detailMonth">対象月</label><select id="detailMonth"></select><p id="detailSummary" class="muted"></p>
 <div id="planner">
 <details><summary>配置条件・月間日数</summary><p class="muted">社員等は公休日数、パートは有給を含む勤務日数を設定します。前月からの連勤は別途確認してください。</p><div id="limits"></div></details>
 <details id="dutyConfig"><summary>入浴・買物の担当条件</summary>
@@ -268,9 +268,6 @@ function nextStaffCode(rows){
 }
 function fillStaff(){
  const id=$('editStaff').value,p=staffRows.find(x=>x.id===id),c=configRows.find(x=>x.staff_id===id);
- $('staffCodeLabel').textContent=id?'職員コード':'職員コード（自動入力）';
- $('staffCode').readOnly=!id;
- $('staffCode').value=id?(p?.staff_code||''):nextStaffCode(staffRows);
  $('staffName').value=p?.display_name||'';
  $('staffRole').value=c?.settings?.role||'employee';$('staffBlank').value=String(c?.blank_means_available??true);$('staffActive').value=String(p?.active??true);$('pinForm').reset();
  syncDuty(c?.settings?.duty);
@@ -284,17 +281,17 @@ async function manage(body){
  if(!r.ok||j?.ok!==true||!uuid.test(j.id))throw Error(typeof j?.error==='string'?j.error:'保存結果を確認できません。');return j.id;
 }
 $('staffForm').onsubmit=e=>{e.preventDefault();run(async()=>{
- const id=$('editStaff').value,name=$('staffName').value.trim(),code=$('staffCode').value.trim(),active=$('staffActive').value==='true';
- if(!name||!code)throw Error('職員名と職員コードを入力してください。');
+ const id=$('editStaff').value,name=$('staffName').value.trim(),code=id?staffRows.find(s=>s.id===id)?.staff_code:null,active=$('staffActive').value==='true';
+ if(!name)throw Error('職員名を入力してください。');
+ if(id&&!code)throw Error('職員情報を確認できません。再読み込みしてください。');
  if(!confirm(name+' の職員情報を'+(id?'変更':'登録')+'しますか？'+(!active?' ログインを停止します。':'')))return;
  const duty=dutyValue($('staffRole').value,$('staffDuty').value);
  const payload={action:id?'update':'create',staff_id:id,staff_code:code,name,active,blank:$('staffBlank').value==='true',role:$('staffRole').value};
  if(!id){
   const latest=await request('/rest/v1/staff?select=staff_code&order=staff_code');
-  if(!Array.isArray(latest)||latest.length<staffRows.length)throw Error('職員コードを確認できません。再読み込みしてください。');
+  if(!Array.isArray(latest)||latest.length<staffRows.length)throw Error('職員一覧を確認できません。再読み込みしてください。');
   if($('editStaff').value!==id||$('staffName').value.trim()!==name||!access)throw Error('登録内容を確認して再度保存してください。');
   payload.staff_code=nextStaffCode(latest);
-  $('staffCode').value=payload.staff_code;
  }
  let saved;
  try{saved=await manage(payload)}catch(e){
