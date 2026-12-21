@@ -63,7 +63,7 @@ table{font-size:18px}
 #detailContents .open{background:#f0f7ff;color:#335678}
 @media(max-width:600px){.wishNav select{flex-basis:100%}.wishNav button{flex:1}.wishStats span{font-size:15px}}
 </style></head>
-<body><main><header><h1>セントラル 管理者用</h1>日勤・管理者用 v18</header><p id="message" role="status"></p>
+<body><main><header><h1>セントラル 管理者用</h1>日勤・管理者用 v19</header><p id="message" role="status"></p>
 <section id="login"><h2>管理者ログイン</h2><form id="loginform"><label for="email">メールアドレス</label><input id="email" type="email" required autocomplete="username"><label for="password">パスワード</label><input id="password" type="password" required autocomplete="current-password"><button>ログイン</button></form><p class="muted">ログインに成功すると、このブラウザにメールアドレスだけを記憶します。<br>Supabase本体のログインとは別の管理者アカウントです。</p></section>
 <section id="mfa" hidden><h2>二段階認証</h2><div id="enrollment" hidden><p class="warn">認証アプリを開き、QRコードを読み取ってください。QRコードや設定キーを撮影・共有しないでください。</p><button id="enroll" type="button">認証アプリを登録</button><div id="secretbox" hidden><img id="qr" alt="認証アプリ登録用QRコード" hidden><details><summary>手動入力する場合</summary><code id="secret"></code></details></div></div><form id="verifyform" hidden><label for="code">認証アプリの6桁コード</label><input id="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required><button>認証する</button></form><button class="secondary" id="back">ログアウト</button></section>
 <section id="dashboard" hidden><div class="row"><h2>勤務希望 管理者メニュー</h2><button class="secondary" id="logout">ログアウト</button></div><p class="ok">管理者認証済み</p><p class="warn">職員用の一覧にはPIN設定済みの有効な職員が表示されます。日勤のシフト案はExcelに保存できます。</p><button id="reload" class="secondary">再読み込み</button><h3>職員一覧</h3><table><thead><tr><th>職員名</th><th>状態</th></tr></thead><tbody id="staff"></tbody></table><h3>職員登録・変更</h3><form id="staffForm"><label for="editStaff">対象職員</label><select id="editStaff"><option value="">新規登録</option></select><label for="staffName">職員名</label><input id="staffName" maxlength="100" required><label for="staffRole">勤務区分</label><select id="staffRole" required><option value="employee">社員</option><option value="part">パート</option><option value="director">施設長</option><option value="service">サービス管理責任者</option><option value="deputy">施設長代理</option><option value="island">アイランド勤務</option></select><label for="staffDuty">入浴・買物の担当条件</label><select id="staffDuty"><option value="both">入浴・買物</option><option value="shop">買物のみ</option><option value="first">買物優先</option><option value="none">対象外</option></select><label for="staffBlank">希望の空欄の扱い</label><select id="staffBlank"><option value="true">出勤可能</option><option value="false">出勤不可</option></select><label for="staffActive">利用状態</label><select id="staffActive"><option value="true">有効</option><option value="false">無効（ログイン停止）</option></select><button type="submit">職員情報を保存</button></form><h3>職員PINの設定・再設定</h3><form id="pinForm"><p class="muted">上の対象職員を選択してください。設定済みPINを表示することはできません。</p><label for="newPin">新しい4桁のPIN</label><input id="newPin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" required><label for="confirmPin">確認入力</label><input id="confirmPin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" required><button type="submit">PINを設定</button></form><h3>受付状況</h3><table><thead><tr><th>対象月</th><th>受付</th><th>提出数</th></tr></thead><tbody id="periods"></tbody></table><h3>勤務希望と日勤シフト</h3><label for="detailMonth">対象月</label><select id="detailMonth"></select><p id="detailSummary" class="muted"></p>
@@ -77,7 +77,7 @@ table{font-size:18px}
 <div id="planStatus" role="status"></div>
 <div id="draft" hidden>
 <div class="row"><h3 id="planTitle"></h3><button id="downloadPlan" class="secondary">簡易Excel出力</button></div>
-<p class="muted">人員不足時はC棟の遅番を優先します。勤務を選んで修正できます。再作成・再読み込み・月変更・ログアウトで案は消えます。</p>
+<p class="muted">施設長代理は原則9:00～18:00、施設長は原則8:00～17:00です。早出・遅番は不足時のみ補い、C棟の遅番を優先します。勤務を選んで修正できます。再作成・再読み込み・月変更・ログアウトで案は消えます。</p>
 <details id="warnings"><summary id="issueCount"></summary><ul id="issues"></ul></details>
 <div id="grid" tabindex="0"><table id="planTable"></table></div>
 <details><summary id="jobSummary">入浴・買物担当一覧</summary><p>入浴は遅番から選びます。①②はA棟、③はC棟を優先します。買物は優先指定の出勤者、次に遅番から選びます。同じ日の兼任はありません。</p>
@@ -357,6 +357,52 @@ function dutyGap(B,d){
  jobs.forEach((j,k)=>{if(j.days.includes(date(d).getDay())&&!match(k,new Set()))missing++});
  return missing
 }
+function leadership(i){return ['director','deputy'].includes(role(i))}
+// Return a relief worker to regular hours if coverage can be maintained.
+// Allow chains of same-day replacements, or move a surplus shift from another day.
+function restoreRegularHours(B,slots){
+ const fits=(i,d,v)=>!F[key(i,d)]&&validRole(i,v)&&allowed(i,d,v);
+ const spare=(i,d)=>!slots.includes(B[i][d])||B.some((row,j)=>j!==i&&row[d]===B[i][d]);
+ const regular=S.map((_,i)=>i).filter(i=>['employee','part'].includes(role(i)));
+ for(let d=0;d<N;d++)for(let m=0;m<S.length;m++){
+  if(!leadership(m)||!slots.includes(B[m][d])||F[key(m,d)])continue;
+  const old=B[m][d],normal=role(m)==='director'?'管N':'CM';
+  if(!fits(m,d,normal))continue;
+  const cost=dutyGap(B,d);
+  B[m][d]=normal;
+  const seen=new Set();
+  function cover(v){
+   if(B.some(row=>row[d]===v))return true;
+   for(const i of regular){
+    const row=B[i],x=row[d];
+    if(seen.has(i)||!fits(i,d,v)||off(x)||x==='YM')continue;
+    const surplus=spare(i,d);
+    seen.add(i);row[d]=v;
+    if(surplus?dutyGap(B,d)<=cost:cover(x))return true;
+    row[d]=x;seen.delete(i)
+   }
+   for(const i of regular){
+    const row=B[i];
+    if(row[d]!=='休'||!fits(i,d,v))continue;
+    const extra=row.filter(x=>x!=='休'&&x).length<target(i);
+    for(let e=extra?-1:0;e<N;e++){
+     if(e===d)continue;
+     const x=row[e];
+     if(e>=0){
+      if(off(x)||x==='YM'||!spare(i,e)||!fits(i,e,'休'))continue;
+      const gap=dutyGap(B,e);row[e]='休';
+      if(dutyGap(B,e)>gap){row[e]=x;continue}
+     }
+     row[d]=v;
+     if(streakAt(row,d,previousRow(i))<=runLimit(i)&&legalWeekPossible(i,d,B)&&dutyGap(B,d)<=cost)return true;
+     row[d]='休';if(e>=0)row[e]=x
+    }
+   }
+   return false
+  }
+  if(!cover(old))B[m][d]=old
+ }
+}
 function rebalance(B,slots){
  const fits=(i,d,v)=>!F[key(i,d)]&&validRole(i,v)&&allowed(i,d,v);
  function gaps(d){
@@ -418,22 +464,22 @@ function generate(){let best=null,score=Infinity;const slots=['CL','AE','BE','CE
 function put(i,d,v){B[i][d]=v;if(!off(v)){count[i]++;bal[i][v]=(bal[i][v]||0)+1}else if(v==='有'&&isPart(i))count[i]++}
 for(let i=0;i<S.length;i++)for(let d=0;d<N;d++){let k=key(i,d),w=W[k];if(w==='休'||w==='有')put(i,d,w);else if(w==='X'&&roles[i]==='deputy')put(i,d,'YM');else if(k in F&&F[k]&&allowed(i,d,F[k])&&validRole(i,F[k]))put(i,d,F[k]);else if(role(i)==='island'&&allowed(i,d,'IM'))put(i,d,'IM')}
 function eligible(i,d,v){return !B[i][d]&&roles[i]!=='island'&&count[i]<cap[i]&&allowedByStaff[i][d].has(v)&&streakAt(B[i],d,prev[i])<=runLimit(i)&&legalWeekPossible(i,d,B,prev[i],weekStarts[d])}
-function rank(i,d,v){let r=roles[i],w=W[key(i,d)],t=type(v),b=Object.entries(bal[i]).filter(([x])=>x[0]===v[0]).reduce((n,[,c])=>n+c,0),q=Object.entries(bal[i]).filter(([x])=>type(x)===t).reduce((n,[,c])=>n+c,0);return ({part:0,employee:100,deputy:200,director:1000}[r]??2000)+b*1.5+q*2+count[i]/Math.max(1,cap[i])*10-(w===t?3:0)+Math.random()*10+(r==='director'&&hols[d]?50:0)}
+function rank(i,d,v){let r=roles[i],w=W[key(i,d)],t=type(v),b=Object.entries(bal[i]).filter(([x])=>x[0]===v[0]).reduce((n,[,c])=>n+c,0),q=Object.entries(bal[i]).filter(([x])=>type(x)===t).reduce((n,[,c])=>n+c,0);return ({part:0,employee:100,deputy:2000,director:3000}[r]??2000)+b*1.5+q*2+count[i]/Math.max(1,cap[i])*10-(w===t?3:0)+Math.random()*10+(r==='director'&&hols[d]?50:0)}
 // Reserve C late before other slots, starting with the fewest eligible people.
 const lateDays=days.filter(d=>!B.some(r=>r[d]==='CL')).map(d=>({d,pool:S.map((_,i)=>i).filter(i=>eligible(i,d,'CL'))})).sort((a,b)=>a.pool.length-b.pool.length);
 for(const {d,pool} of lateDays){
  const ranked=pool.filter(i=>eligible(i,d,'CL')).map(i=>({i,r:rank(i,d,'CL')+(roles[i]!=='director'&&allowedByStaff[i][d].has('AE')?400:0)})).sort((a,b)=>a.r-b.r);
  if(ranked.length)put(ranked[0].i,d,'CL')
 }
-for(let d of days){let rem=slots.filter(v=>!B.some(r=>r[d]===v));while(rem.length){let available=rem.map(v=>({v,c:S.map((_,i)=>i).filter(i=>roles[i]!=='director'&&eligible(i,d,v))})).sort((a,b)=>a.c.length-b.c.length);let {v,c}=available[0];rem.splice(rem.indexOf(v),1);let ranked=c.map(i=>({i,r:rank(i,d,v)})).sort((a,b)=>a.r-b.r);if(ranked.length)put(ranked[0].i,d,v)}}
-// Only use a director for slots still unfilled after all regular candidates.
+for(let d of days){let rem=slots.filter(v=>!B.some(r=>r[d]===v));while(rem.length){let available=rem.map(v=>({v,c:S.map((_,i)=>i).filter(i=>!leadership(i)&&eligible(i,d,v))})).sort((a,b)=>a.c.length-b.c.length);let {v,c}=available[0];rem.splice(rem.indexOf(v),1);let ranked=c.map(i=>({i,r:rank(i,d,v)})).sort((a,b)=>a.r-b.r);if(ranked.length)put(ranked[0].i,d,v)}}
+// Only use leadership for uncovered shifts. Use time-restricted candidates first.
 for(const d of days)for(const v of slots){
  if(B.some(row=>row[d]===v))continue;
- const i=roles.findIndex((r,i)=>r==='director'&&eligible(i,d,v));
+ const i=roles.map((_,i)=>i).filter(i=>leadership(i)&&eligible(i,d,v)).sort((a,b)=>Number(allowedByStaff[a][d].has(type(v)==='E'?'AL':'AE'))-Number(allowedByStaff[b][d].has(type(v)==='E'?'AL':'AE'))||Number(roles[a]==='director')-Number(roles[b]==='director'))[0];
  if(i>=0)put(i,d,v)
 }
-let order=S.map((_,i)=>i).sort((a,b)=>Number(role(b)==='deputy')-Number(role(a)==='deputy'));for(let i of order){let r=role(i);if(r==='island'||isPart(i)&&['max','free'].includes(S[i].mode))continue;let dd=[...days];if(['employee','deputy'].includes(r))dd.sort((a,b)=>Number(W[key(i,b)]==='N')-Number(W[key(i,a)]==='N'));if(r==='director')dd.sort((a,b)=>Number(holiday(a))-Number(holiday(b)));for(let d of dd){let choices=r==='director'||r==='service'?['管N']:isPart(i)?[...slots].sort((a,b)=>(bal[i][a]||0)-(bal[i][b]||0)):['CM',...slots];let can=choices.find(v=>eligible(i,d,v));if(can)put(i,d,can)}}
-for(let i=0;i<S.length;i++)for(let d=0;d<N;d++)if(!B[i][d])B[i][d]='休';let issues=check(B),sc=1000000*days.filter(d=>!B.some(r=>r[d]==='CL')).length+issues.reduce((n,x)=>n+(x.includes('条件違反')||x.includes('連勤')?1000:x.includes('不足')?80:x.includes('公休')?25:10),0);if(sc<score)for(let d=0;d<N;d++)sc+=dutyGap(B,d)*5;if(sc<score){best=B;score=sc}if(!sc)break}rebalance(best,slots);
+let order=S.map((_,i)=>i).sort((a,b)=>Number(role(b)==='deputy')-Number(role(a)==='deputy'));for(let i of order){let r=role(i);if(r==='island'||isPart(i)&&['max','free'].includes(S[i].mode))continue;let dd=[...days];if(['employee','deputy'].includes(r))dd.sort((a,b)=>Number(W[key(i,b)]==='N')-Number(W[key(i,a)]==='N'));if(r==='director')dd.sort((a,b)=>Number(holiday(a))-Number(holiday(b)));for(let d of dd){let choices=r==='director'||r==='service'?['管N']:r==='deputy'?['CM']:isPart(i)?[...slots].sort((a,b)=>(bal[i][a]||0)-(bal[i][b]||0)):['CM',...slots];let can=choices.find(v=>eligible(i,d,v));if(can)put(i,d,can)}}
+for(let i=0;i<S.length;i++)for(let d=0;d<N;d++)if(!B[i][d])B[i][d]='休';let issues=check(B),sc=1000000*days.filter(d=>!B.some(r=>r[d]==='CL')).length+issues.reduce((n,x)=>n+(x.includes('条件違反')||x.includes('連勤')?1000:x.includes('不足')?80:x.includes('公休')?25:10),0);if(sc<score)for(let d=0;d<N;d++)sc+=dutyGap(B,d)*5;if(sc<score)sc+=B.reduce((n,row,i)=>n+(leadership(i)?row.filter(v=>slots.includes(v)).length:0),0)/(N*S.length+1);if(sc<score){best=B;score=sc}if(!sc)break}rebalance(best,slots);restoreRegularHours(best,slots);
 if(best.some((r,i)=>r.some((v,d)=>!allowed(i,d,v)||!validRole(i,v))))throw Error('勤務希望条件との不一致');
 A=best;render()}
 function check(B){let out=[];
