@@ -63,7 +63,7 @@ table{font-size:18px}
 #detailContents .open{background:#f0f7ff;color:#335678}
 @media(max-width:600px){.wishNav select{flex-basis:100%}.wishNav button{flex:1}.wishStats span{font-size:15px}}
 </style></head>
-<body><main><header><h1>セントラル 管理者用</h1>日勤・管理者用 v16</header><p id="message" role="status"></p>
+<body><main><header><h1>セントラル 管理者用</h1>日勤・管理者用 v17</header><p id="message" role="status"></p>
 <section id="login"><h2>管理者ログイン</h2><form id="loginform"><label for="email">メールアドレス</label><input id="email" type="email" required autocomplete="username"><label for="password">パスワード</label><input id="password" type="password" required autocomplete="current-password"><button>ログイン</button></form><p class="muted">ログインに成功すると、このブラウザにメールアドレスだけを記憶します。<br>Supabase本体のログインとは別の管理者アカウントです。</p></section>
 <section id="mfa" hidden><h2>二段階認証</h2><div id="enrollment" hidden><p class="warn">認証アプリを開き、QRコードを読み取ってください。QRコードや設定キーを撮影・共有しないでください。</p><button id="enroll" type="button">認証アプリを登録</button><div id="secretbox" hidden><img id="qr" alt="認証アプリ登録用QRコード" hidden><details><summary>手動入力する場合</summary><code id="secret"></code></details></div></div><form id="verifyform" hidden><label for="code">認証アプリの6桁コード</label><input id="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required><button>認証する</button></form><button class="secondary" id="back">ログアウト</button></section>
 <section id="dashboard" hidden><div class="row"><h2>勤務希望 管理者メニュー</h2><button class="secondary" id="logout">ログアウト</button></div><p class="ok">管理者認証済み</p><p class="warn">職員用の一覧にはPIN設定済みの有効な職員が表示されます。日勤のシフト案はExcelに保存できます。</p><button id="reload" class="secondary">再読み込み</button><h3>職員一覧</h3><table><thead><tr><th>職員名</th><th>状態</th></tr></thead><tbody id="staff"></tbody></table><h3>職員登録・変更</h3><form id="staffForm"><label for="editStaff">対象職員</label><select id="editStaff"><option value="">新規登録</option></select><label for="staffName">職員名</label><input id="staffName" maxlength="100" required><label for="staffRole">勤務区分</label><select id="staffRole" required><option value="employee">社員</option><option value="part">パート</option><option value="director">施設長</option><option value="service">サービス管理責任者</option><option value="deputy">施設長代理</option><option value="island">アイランド勤務</option></select><label for="staffDuty">入浴・買物の担当条件</label><select id="staffDuty"><option value="both">入浴・買物</option><option value="shop">買物のみ</option><option value="first">買物優先</option><option value="none">対象外</option></select><label for="staffBlank">希望の空欄の扱い</label><select id="staffBlank"><option value="true">出勤可能</option><option value="false">出勤不可</option></select><label for="staffActive">利用状態</label><select id="staffActive"><option value="true">有効</option><option value="false">無効（ログイン停止）</option></select><button type="submit">職員情報を保存</button></form><h3>職員PINの設定・再設定</h3><form id="pinForm"><p class="muted">上の対象職員を選択してください。設定済みPINを表示することはできません。</p><label for="newPin">新しい4桁のPIN</label><input id="newPin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" required><label for="confirmPin">確認入力</label><input id="confirmPin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" required><button type="submit">PINを設定</button></form><h3>受付状況</h3><table><thead><tr><th>対象月</th><th>受付</th><th>提出数</th></tr></thead><tbody id="periods"></tbody></table><h3>勤務希望と日勤シフト</h3><label for="detailMonth">対象月</label><select id="detailMonth"></select><p id="detailSummary" class="muted"></p>
@@ -463,10 +463,13 @@ window.preparePlan=()=>{
   const kind=c?.settings?.role, prefs=r?.preferences||{};
   let reason=!r?.submitted_at?'未提出':!Object.hasOwn(roleLabels,kind)||typeof c.blank_means_available!=='boolean'?'職員設定を確認':Object.entries(prefs).some(([d,w])=>!/^([1-9]|[12]\d|3[01])$/.test(d)||+d>N||w!==''&&(!Object.hasOwn(wishLabels,w)||w==='X'&&kind!=='deputy'))?'希望区分を確認':'';
   if(reason){skipped.push(t.display_name+'（'+reason+'）');continue}
-  const i=S.length,s={name:t.display_name,role:kind,inputMode:c.blank_means_available?'open':'listed',target:16,mode:'exact',rest:defaultRest(),r};
+  const noTarget=kind==='part'&&c.settings.no_monthly_target===true;
+  const i=S.length,s={name:t.display_name,role:kind,inputMode:c.blank_means_available?'open':'listed',target:noTarget?null:16,mode:noTarget?'free':'exact',rest:defaultRest(),r};
   S.push(s);settingsFor(s,kind,c.settings.duty);for(let d=0;d<N;d++)W[key(i,d)]=prefs[d+1]||'';
   const row=node('label',s.name+' ・ '+roleLabels[kind]+(isPart(i)?' 勤務日数':' 公休日数'));
-  if(kind!=='island'){
+  if(noTarget){
+   row.append(node('strong','目標なし'));$('limits').append(row);
+  }else if(kind!=='island'){
    const input=node('input');input.type='number';input.min=0;input.max=N;input.required=true;input.value=isPart(i)?s.target:s.rest;
    input.oninput=()=>{discard();s[isPart(i)?'target':'rest']=input.valueAsNumber};row.append(input);$('limits').append(row);
   }
