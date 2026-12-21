@@ -63,7 +63,7 @@ table{font-size:18px}
 #detailContents .open{background:#f0f7ff;color:#335678}
 @media(max-width:600px){.wishNav select{flex-basis:100%}.wishNav button{flex:1}.wishStats span{font-size:15px}}
 </style></head>
-<body><main><header><h1>セントラル 管理者用</h1>日勤・管理者用 v26</header><p id="message" role="status"></p>
+<body><main><header><h1>セントラル 管理者用</h1>日勤・管理者用 v27</header><p id="message" role="status"></p>
 <section id="login"><h2>管理者ログイン</h2><form id="loginform"><label for="email">メールアドレス</label><input id="email" type="email" required autocomplete="username"><label for="password">パスワード</label><input id="password" type="password" required autocomplete="current-password"><button>ログイン</button></form><p class="muted">ログインに成功すると、このブラウザにメールアドレスだけを記憶します。<br>Supabase本体のログインとは別の管理者アカウントです。</p></section>
 <section id="mfa" hidden><h2>二段階認証</h2><div id="enrollment" hidden><p class="warn">認証アプリを開き、QRコードを読み取ってください。QRコードや設定キーを撮影・共有しないでください。</p><button id="enroll" type="button">認証アプリを登録</button><div id="secretbox" hidden><img id="qr" alt="認証アプリ登録用QRコード" hidden><details><summary>手動入力する場合</summary><code id="secret"></code></details></div></div><form id="verifyform" hidden><label for="code">認証アプリの6桁コード</label><input id="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required><button>認証する</button></form><button class="secondary" id="back">ログアウト</button></section>
 <section id="dashboard" hidden><div class="row"><h2>勤務希望 管理者メニュー</h2><button class="secondary" id="logout">ログアウト</button></div><p class="ok">管理者認証済み</p><p class="warn">職員用の一覧にはPIN設定済みの有効な職員が表示されます。日勤のシフト案はExcelに保存できます。</p><button id="reload" class="secondary">再読み込み</button><h3>職員一覧</h3><table><thead><tr><th>職員名</th><th>状態</th></tr></thead><tbody id="staff"></tbody></table><h3>職員登録・変更</h3><form id="staffForm"><label for="editStaff">対象職員</label><select id="editStaff"><option value="">新規登録</option></select><label for="staffName">職員名</label><input id="staffName" maxlength="100" required><label for="staffRole">勤務区分</label><select id="staffRole" required><option value="employee">社員</option><option value="part">パート</option><option value="director">施設長</option><option value="service">サービス管理責任者</option><option value="deputy">施設長代理</option><option value="island">アイランド勤務</option></select><label for="staffDuty">入浴・買物の担当条件</label><select id="staffDuty"><option value="both">入浴・買物</option><option value="shop">買物のみ</option><option value="first">買物優先</option><option value="none">対象外</option></select><label for="staffBlank">希望の空欄の扱い</label><select id="staffBlank"><option value="true">出勤可能</option><option value="false">出勤不可</option></select><label for="staffActive">利用状態</label><select id="staffActive"><option value="true">有効</option><option value="false">無効（ログイン停止）</option></select><button type="submit">職員情報を保存</button></form><h3>職員PINの設定・再設定</h3><form id="pinForm"><p class="muted">上の対象職員を選択してください。設定済みPINを表示することはできません。</p><label for="newPin">新しい4桁のPIN</label><input id="newPin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" required><label for="confirmPin">確認入力</label><input id="confirmPin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" required><button type="submit">PINを設定</button></form><h3>受付状況</h3><table><thead><tr><th>対象月</th><th>受付</th><th>提出数</th></tr></thead><tbody id="periods"></tbody></table><h3>勤務希望と日勤シフト</h3><label for="detailMonth">対象月</label><select id="detailMonth"></select><p id="detailSummary" class="muted"></p>
@@ -78,7 +78,7 @@ table{font-size:18px}
 <div id="draft" hidden>
 <div class="row"><h3 id="planTitle"></h3><button id="downloadPlan" class="secondary">簡易Excel出力</button></div>
 <p class="muted">施設長代理は原則9:00～18:00、施設長は原則8:00～17:00です。本人の午前・午後の出勤指定を優先し、それ以外の早出・遅番は不足時のみ補い、C棟の早出・遅番を先に確保します。勤務を選んで修正できます。再作成・再読み込み・月変更・ログアウトで案は消えます。</p>
-<div id="paidTotals"></div><details id="warnings"><summary id="issueCount"></summary><ul id="issues"></ul></details>
+<div id="paidTotals"></div><details><summary>職員別の勤務時間</summary><p class="muted">シフト案から計算した時間です。パートは1日5時間、その他は1日8時間換算の目安です。有給は同じ時間で換算します。</p><div id="hoursTable" style="overflow:auto"></div></details><details id="warnings"><summary id="issueCount"></summary><ul id="issues"></ul></details>
 <div id="grid" tabindex="0"><table id="planTable"></table></div>
 <details><summary id="jobSummary">入浴・買物担当一覧</summary><p>入浴は遅番から選びます。①②はA棟、③はC棟を優先します。買物は優先指定の出勤者、次に遅番から選びます。同じ日の兼任はありません。</p>
 <div id="jobsView"><table><thead><tr><th>日付</th><th>入浴① 赤</th><th>入浴② 橙</th><th>入浴③ 紫</th><th>買物 黄</th></tr></thead><tbody id="jobRows"></tbody></table></div></details>
@@ -645,7 +645,7 @@ for(const d of days)for(const v of slots){
  }else if(i>=0)put(i,d,v)
 }
 let order=S.map((_,i)=>i).sort((a,b)=>Number(role(b)==='deputy')-Number(role(a)==='deputy'));for(let i of order){let r=role(i);if(r==='island'||isPart(i)&&['max','free'].includes(S[i].mode))continue;let dd=[...days];if(['employee','deputy'].includes(r))dd.sort((a,b)=>Number(W[key(i,b)]==='N')-Number(W[key(i,a)]==='N'));if(r==='director')dd.sort((a,b)=>Number(holiday(a))-Number(holiday(b)));for(let d of dd){let choices=r==='director'||r==='service'?['管N']:r==='deputy'?['CM']:isPart(i)?[...slots].sort((a,b)=>(bal[i][a]||0)-(bal[i][b]||0)):['CM',...slots];let can=choices.find(v=>eligible(i,d,v));if(can)put(i,d,can)}}
-for(let i=0;i<S.length;i++)for(let d=0;d<N;d++)if(!B[i][d])B[i][d]='休';let issues=check(B,false),sc=1000000*cSlots.reduce((n,v)=>n+days.filter(d=>!B.some(r=>r[d]===v)).length,0)+10000*days.filter(d=>!B.some(r=>r[d]==='CL')).length+issues.reduce((n,x)=>n+(x.includes('条件違反')||x.includes('連勤')?1000:x.includes('18日まであと')?30:x.includes('不足')?80:x.includes('公休')?25:10),0);if(sc<score)for(let d=0;d<N;d++)sc+=dutyGap(B,d)*5;if(sc<score)sc+=B.reduce((n,row,i)=>n+(leadership(i)?row.filter(v=>slots.includes(v)).length:0),0)/(N*S.length+1);if(sc<score){best=B;score=sc}if(!sc)break}rebalance(best,slots);restoreRegularHours(best,slots);adjustRestDays(best,slots);restoreRegularHours(best,slots);minimizeRelief(best,slots);
+for(let i=0;i<S.length;i++)for(let d=0;d<N;d++)if(!B[i][d])B[i][d]='休';let issues=check(B,false),sc=1000000*cSlots.reduce((n,v)=>n+days.filter(d=>!B.some(r=>r[d]===v)).length,0)+10000*days.filter(d=>!B.some(r=>r[d]==='CL')).length+issues.reduce((n,x)=>n+(x.includes('条件違反')||x.includes('連勤')?1000:x.includes('日まであと')?30:x.includes('不足')?80:x.includes('公休')?25:10),0);if(sc<score)for(let d=0;d<N;d++)sc+=dutyGap(B,d)*5;if(sc<score)sc+=B.reduce((n,row,i)=>n+(leadership(i)?row.filter(v=>slots.includes(v)).length:0),0)/(N*S.length+1);if(sc<score){best=B;score=sc}if(!sc)break}rebalance(best,slots);restoreRegularHours(best,slots);adjustRestDays(best,slots);restoreRegularHours(best,slots);minimizeRelief(best,slots);
 if(best.some((r,i)=>r.some((v,d)=>!allowed(i,d,v)||!validRole(i,v))))throw Error('勤務希望条件との不一致');
 A=best;render()}
 // Upper bound before staffing other buildings, including paid leave.
@@ -661,6 +661,22 @@ function paidDayLimit(i){
  }
  return Math.max(...states)
 }
+function dayHours(i){return isPart(i)?5:8}
+function hoursFor(i,r){
+ const h=dayHours(i),work=r.filter(x=>!off(x)).length,paid=r.filter(x=>x==='有').length;
+ return [work,paid,h?work*h:'',h?(work+paid)*h:'']
+}
+function renderHours(){
+ const table=node('table'),head=table.createTHead().insertRow(),body=table.createTBody();
+ for(const label of ['職員','出勤','有給','実働時間','有給込','目標日数との差'])head.append(node('th',label));
+ S.forEach((s,i)=>{
+  if(!dayHours(i))return;
+  const [n,p,h,t]=hoursFor(i,A[i]),tr=body.insertRow();
+  const diff=isPart(i)&&s.mode==='exact'?n+p-s.target:null;
+  for(const x of [s.name,n+'日',p+'日',h+'時間',t+'時間',diff===null?'—':diff===0?'達成':diff<0?'あと'+(-diff)+'日':'＋'+diff+'日'])tr.insertCell().textContent=x
+ });
+ $('hoursTable').replaceChildren(table)
+}
 function paidDaySummary(i,r){
  const paid=r.filter(x=>x==='有').length,work=r.filter(x=>!off(x)).length,total=paid+work;
  return S[i].name+'　出勤'+work+'日＋有給'+paid+'日＝'+total+'日（'+total*5+'時間）'
@@ -669,7 +685,7 @@ function check(B,details=true){let out=[];
 for(let d=0;d<N;d++)for(const v of ['CL','CE'])if(!B.some(r=>r[d]===v))out.push(`${d+1}日 C棟 ${v==='CE'?'早出':'遅番'}不足（最優先・応援が必要）`);
 for(let d=0;d<N;d++)for(let v of ['AE','BE','AL','BL'])if(!B.some((r,i)=>role(i)!=='island'&&r[d]===v))out.push(`${d+1}日 ${v[0]}棟 ${type(v)==='E'?'早出':'遅番'}不足`);for(let i=0;i<S.length;i++){let r=B[i],work=r.filter(v=>!off(v)).length,paid=r.filter(v=>v==='有').length,total=work+paid,rest=r.filter(v=>v==='休').length,max=S[i].mode==='max',rr=role(i),prev=previousRow(i);if(rr!=='island'){if(isPart(i)){if(S[i].minDays&&total<S[i].minDays){
  const cap=details?paidDayLimit(i):N;
- out.push(paidDaySummary(i,r)+' ／ 18日まであと'+(18-total)+'日'+(cap<18?'。希望休と連勤上限を守ると最大'+cap+'日。本人と希望日を再調整してください。':'。勤務可能日の配置を確認してください。'))
+ out.push(paidDaySummary(i,r)+' ／ '+S[i].minDays+'日まであと'+(S[i].minDays-total)+'日（'+((S[i].minDays-total)*5)+'時間）'+(cap<S[i].minDays?'。希望休と連勤上限を守ると最大'+cap+'日。本人と希望日を再調整してください。':'。勤務可能日の配置を確認してください。'))
 }else if(S[i].mode!=='free'&&(max?total>target(i):total!==target(i)))out.push(`${S[i].name} 勤務＋有給 ${total}日 / ${max?'上限':'目標'}${target(i)}日`)}else if(rest!==restTarget(i))out.push(`${S[i].name} 公休 ${rest}日 / 目標${restTarget(i)}日`)}else for(let d=0;d<N;d++){if(!['休','有'].includes(W[key(i,d)])&&r[d]!=='IM')out.push(`${S[i].name} ${d+1}日 アイランド勤務要確認`)}let run=maxRun(r,prev);if(details&&!S[i].muteStreak&&run>3){
  for(let d=0;d<N;d++)if(!off(r[d])&&off(r[d+1])){
   const len=streakAt(r,d,prev);if(len>3)out.push(`${S[i].name} ${d+2-len}日～${d+1}日 ${len}連勤（${len>runLimit(i)?runLimit(i)+'連勤上限を超過':'3日勤務後の休みを要確認'}）`)
@@ -700,10 +716,10 @@ window.preparePlan=()=>{
   let reason=!r?.submitted_at?'未提出':!Object.hasOwn(roleLabels,kind)||typeof c.blank_means_available!=='boolean'?'職員設定を確認':Object.entries(prefs).some(([d,w])=>!/^([1-9]|[12]\d|3[01])$/.test(d)||+d>N||w!==''&&(!Object.hasOwn(wishLabels,w)||w==='X'&&kind!=='deputy'))?'希望区分を確認':'';
   if(reason){skipped.push(t.display_name+'（'+reason+'）');continue}
   const noTarget=kind==='part'&&c.settings.no_monthly_target===true;
-  const minDays=kind==='part'&&!noTarget&&c.settings.min_paid_days===18?18:0;
+  const minDays=kind==='part'&&!noTarget&&[18,19].includes(c.settings.min_paid_days)?c.settings.min_paid_days:0;
   const i=S.length,s={minDays,name:t.display_name,role:kind,muteStreak:c.settings.mute_streak===true,cEarlyOnly:c.settings.early_building==='C',cLateOnly:c.settings.late_building==='C',requiredTime:kind==='deputy'&&c.settings.required_time===true,inputMode:c.blank_means_available?'open':'listed',target:noTarget?null:(minDays||16),mode:noTarget?'free':'exact',rest:defaultRest(),r};
   S.push(s);settingsFor(s,kind,c.settings.duty);for(let d=0;d<N;d++)W[key(i,d)]=prefs[d+1]||'';
-  const row=node('label',s.name+' ・ '+roleLabels[kind]+(s.cEarlyOnly&&s.cLateOnly?'（早番・遅番はC棟）':s.cLateOnly?'（遅番はC棟）':s.cEarlyOnly?'（早番はC棟）':'')+(isPart(i)?(minDays?' 勤務日数（有給込・最低18日）':' 勤務日数'):' 公休日数'));
+  const row=node('label',s.name+' ・ '+roleLabels[kind]+(s.cEarlyOnly&&s.cLateOnly?'（早番・遅番はC棟）':s.cLateOnly?'（遅番はC棟）':s.cEarlyOnly?'（早番はC棟）':'')+(isPart(i)?(minDays?' 勤務日数（有給込・最低'+minDays+'日）':' 勤務日数'):' 公休日数'));
   if(noTarget){
    row.append(node('strong','目標なし'));$('limits').append(row);
   }else if(kind!=='island'){
@@ -722,7 +738,7 @@ $('makePlan').onclick=()=>{
 };
 const day=d=>(d+1)+'日（'+'日月火水木金土'[date(d).getDay()]+'）';
 const meeting=d=>date(d).getDay()===4?(d<7?'施設長会議':d<14?'スタッフ会議':''):'';
-function review(){
+function review(){renderHours();
  $('paidTotals').replaceChildren(...S.flatMap((s,i)=>s.minDays?[node('div',paidDaySummary(i,A[i]))]:[]));
  problems=[...check(A),...skipped.map(t=>'対象外　'+t),...unfilled];
  $('issueCount').textContent=problems.length?'要確認 '+problems.length+'件　'+(problems[0]||''):'配置チェックでの指摘なし';
@@ -762,7 +778,7 @@ $('downloadPlan').onclick=()=>{
  if(!A.length)return;
  const dates=Array.from({length:N},(_,d)=>day(d)+' '+meeting(d));
  const sheets=[
- ['日勤案',[[activeMonth+' 日勤案',...dates,'勤務','有給','公休'],...A.map((row,i)=>[S[i].name,...row.map(v=>label(v,i)),row.filter(v=>!off(v)).length,row.filter(v=>v==='有').length,row.filter(v=>v==='休').length])]],
+ ['日勤案',[[activeMonth+' 日勤案',...dates,'勤務','有給','公休','実働(h・パート以外8h換算)','有給込(h・同換算)'],...A.map((row,i)=>[S[i].name,...row.map(v=>label(v,i)),row.filter(v=>!off(v)).length,row.filter(v=>v==='有').length,row.filter(v=>v==='休').length,...hoursFor(i,row).slice(2)])]],
  ['勤務希望',[[activeMonth,...dates,'空欄の扱い'],...S.map((s,i)=>[s.name,...dates.map((_,d)=>wishText(W[key(i,d)],s.role)||''),s.inputMode==='open'?'出勤可能':'出勤不可'])]],
  ['担当一覧',[['日付',...jobs.map(j=>j.title)],...assignments.map((a,d)=>[day(d),...jobs.map((j,k)=>j.days.includes(date(d).getDay())?S[a[k]]?.name||'未配置':'—')])]],
  ['要確認',[['配置チェック　'+problems.length+'件'],['前月からの連勤・個別の備考は別途確認してください。'],...problems.map(v=>[v])]]];
@@ -880,8 +896,48 @@ for(let i=0;i<S.length;i++)for(let d=0;d<N;d++){
  }
  cell.setAttribute('s',compactStyles.get(old));
 }
+// Add hours outside the existing print area. Preserve any unrelated template content.
+const hourCols=['AK','AL'],hourNames=['実働(h)','有給込(h)'];
+const ownHeaders=hourCols.every((k,j)=>val(k+5)===hourNames[j]&&Array.from({length:17},(_,n)=>cells.get(k+(n+6))).every(c=>!c||(!child(c,'is')&&(!child(c,'v')||child(c,'f'))&&(!child(c,'f')||child(c,'f').textContent.startsWith('(COUNTIF(B')))));
+const hoursSafe=ownHeaders||hourCols.every(k=>Array.from({length:18},(_,j)=>cells.get(k+(j+5))).every(c=>!c||!child(c,'f')&&!child(c,'v')&&!child(c,'is')));
+if(hoursSafe){
+ const rowMap=new Map(elems(doc,'row').map(r=>[Number(r.getAttribute('r')),r]));
+ const hoursStyles=new Map();
+ function hourCell(n,k){
+  const ref=k+n;
+  let c=cells.get(ref);
+  if(!c){
+   const row=rowMap.get(n);
+   c=make(doc,'c');c.setAttribute('r',ref);
+   const next=Array.from(row.children).find(x=>x.localName!=='c'||(x.getAttribute('r')||'').replace(/[0-9]/g,'').replace(/^([A-Z])$/,'0$1')>k);
+   if(next)row.insertBefore(c,next);else row.append(c);
+   cells.set(ref,c)
+  }
+  const style=cells.get('AH'+n)?.getAttribute('s')||'0';
+  if(!hoursStyles.has(style)){
+   const xf=xfs.children[+style].cloneNode(true),font=fonts.children[Number(xf.getAttribute('fontId')||0)].cloneNode(true);
+   child(font,'sz')?.setAttribute('val','18');
+   xf.setAttribute('fontId',fonts.children.length);xf.setAttribute('applyFont','1');
+   fonts.append(font);fonts.setAttribute('count',fonts.children.length);
+   hoursStyles.set(style,xfs.children.length);xfs.append(xf);xfs.setAttribute('count',xfs.children.length)
+  }
+  c.setAttribute('s',hoursStyles.get(style));
+  return c
+ }
+ hourCols.forEach((k,j)=>{hourCell(5,k);set(k+5,hourNames[j])});
+ for(let i=0;i<S.length;i++){
+  const n=map[i]+6,h=dayHours(i);
+  if(!h)continue;
+  hourCols.forEach((k,j)=>{
+   const c=hourCell(n,k);set(k+n,'');
+   const f=make(doc,'f'),range='B'+n+':AF'+n;
+   f.textContent='(COUNTIF('+range+',"*:*")+COUNTIF('+range+',"*：*")'+(j?'+COUNTIF('+range+',"*有*")':'')+')*'+h;
+   c.append(f)
+  })
+ }
+}
 applyDutyFills(styles,cells,false,map);applyMeetingFills(styles,cells,activeMonth);
-let calc=elems(wb,'calcPr')[0];if(calc){calc.setAttribute('fullCalcOnLoad','1');calc.setAttribute('forceFullCalc','1');calc.setAttribute('calcMode','auto')}for(const c of elems(doc,'c'))if(child(c,'f'))child(c,'v')?.remove();write(files,path,doc);write(files,'xl/styles.xml',styles);write(files,'xl/workbook.xml',wb);let blob=zip(files),a=document.createElement('a'),url=URL.createObjectURL(blob);a.href=url;a.download=`セントラル日勤_${activeMonth}_法人用_案.xlsx`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);$('autoExportStatus').textContent='Excelコピーを出力しました。Excelで集計・印刷を確認してください。'}catch(e){$('autoExportStatus').textContent='Excel出力エラー：'+e.message;}}
+let calc=elems(wb,'calcPr')[0];if(calc){calc.setAttribute('fullCalcOnLoad','1');calc.setAttribute('forceFullCalc','1');calc.setAttribute('calcMode','auto')}for(const c of elems(doc,'c'))if(child(c,'f'))child(c,'v')?.remove();write(files,path,doc);write(files,'xl/styles.xml',styles);write(files,'xl/workbook.xml',wb);let blob=zip(files),a=document.createElement('a'),url=URL.createObjectURL(blob);a.href=url;a.download=`セントラル日勤_${activeMonth}_法人用_案.xlsx`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);$('autoExportStatus').textContent=hoursSafe?'Excelコピーを出力しました。AK列は実働、AL列は有給込み。パート以外は1日8時間換算の目安です。':'Excelコピーを出力しました。AK・AL列に既存のデータがあるため、時間は管理画面で確認してください。'}catch(e){$('autoExportStatus').textContent='Excel出力エラー：'+e.message;}}
 $('copyExcel').onclick=exportXlsx;
 })();
 </script></body></html>
