@@ -365,7 +365,7 @@ function restoreRegularHours(B,slots){
  const fits=(i,d,v)=>!F[key(i,d)]&&validRole(i,v)&&allowed(i,d,v);
  const spare=(i,d)=>!slots.includes(B[i][d])||B.some((row,j)=>j!==i&&row[d]===B[i][d]);
  const regular=S.map((_,i)=>i).filter(i=>['employee','part'].includes(role(i)));
- const leaders=S.map((_,i)=>i).filter(leadership).sort((a,b)=>Number(role(a)==='director')-Number(role(b)==='director'));
+ const leaders=S.map((_,i)=>i).filter(leadership).sort((a,b)=>Number(role(b)==='director')-Number(role(a)==='director'));
  for(let d=0;d<N;d++)for(const m of leaders){
   if(!leadership(m)||!slots.includes(B[m][d])||F[key(m,d)])continue;
   const old=B[m][d],normal=role(m)==='director'?'管N':'CM';
@@ -528,7 +528,7 @@ function minimizeRelief(B,slots){
  const staff=S.map((_,i)=>i).filter(i=>['employee','part'].includes(role(i)));
  const fits=(i,d,v)=>!F[key(i,d)]&&allowed(i,d,v)&&validRole(i,v);
  const spare=(i,d)=>!slots.includes(B[i][d])||B.some((r,j)=>i!==j&&r[d]===B[i][d]);
- const leaders=S.map((_,i)=>i).filter(leadership).sort((a,b)=>Number(role(b)==='deputy')-Number(role(a)==='deputy'));
+ const leaders=S.map((_,i)=>i).filter(leadership).sort((a,b)=>Number(role(b)==='director')-Number(role(a)==='director'));
  for(const m of leaders)for(let d=0;d<N;d++){
   const old=B[m][d],normal=role(m)==='deputy'?'CM':'管N';
   if(!slots.includes(old)||!fits(m,d,normal))continue;
@@ -571,21 +571,28 @@ function minimizeRelief(B,slots){
    }
    if(done)break
   }
-  // Both leaders are last-resort cover. Prefer the director already working that day.
-  if(!done&&role(m)==='deputy'){
-   const j=B.findIndex((row,i)=>role(i)==='director'&&row[d]==='管N'&&fits(i,d,old));
-   if(j>=0){B[j][d]=old;done=true}
-   if(!done)for(let k=0;k<B.length;k++){
-    const row=B[k];
-    if(role(k)!=='director'||row[d]!=='休'||!fits(k,d,old))continue;
+  // After regular staff, prefer the deputy for relief. Keep building restrictions.
+  if(!done&&role(m)==='director'){
+   for(const k of leaders){
+    const row=B[k],prior=row[d];
+    if(role(k)!=='deputy'||!['CM','休'].includes(prior))continue;
+    const shift=fits(k,d,old)?old:'C'+type(old);
+    if(!fits(k,d,shift))continue;
+    const donor=shift===old?-1:staff.find(i=>B[i][d]===shift&&fits(i,d,old));
+    if(donor===undefined)continue;
     const before=restRhythm(row,k);
-    for(let e=0;e<N;e++){
-     if(row[e]!=='管N'||!fits(k,e,'休'))continue;
-     row[d]=old;row[e]='休';
-     if(streakAt(row,d,previousRow(k))<=runLimit(k)&&legalWeekPossible(k,d,B)&&restRhythm(row,k)<=before){
+    for(let e=prior==='CM'?-1:0;e<N;e++){
+     if(e>=0&&(row[e]!=='CM'||!fits(k,e,'休')))continue;
+     if(e>=0)row[e]='休';
+     row[d]=shift;
+     if(donor>=0)B[donor][d]=old;
+     if((e<0||(streakAt(row,d,previousRow(k))<=runLimit(k)&&legalWeekPossible(k,d,B)&&restRhythm(row,k)<=before))&&dutyGap(B,d)<=initial){
       done=true;break
      }
-     row[d]='休';row[e]='管N'
+     if(donor>=0)B[donor][d]=shift;
+     row[d]=prior;
+     if(e<0)break;
+     row[e]='CM'
     }
     if(done)break
    }
