@@ -329,7 +329,15 @@ window.addEventListener('pagehide',reset);
 const key=(i,d)=>i+','+d;const off=v=>!v||v==='休'||v==='有';const type=v=>v?.slice(1,2);const opts=i=>['','休','有',...(role(i)==='island'?['IM']:role(i)==='service'?['管N']:role(i)==='director'?['管N','AE','BE','CE','AL','BL','CL']:['AE','BE','CE','AL','BL','CL',...(isPart(i)?[]:['CN','CM',...(role(i)==='deputy'?['YM']:[])])])];function label(v,i){if(!v||v==='休'||v==='有')return v||'未配置';let t=type(v),p=isPart(i);return (v[0]==='管'?'':v[0]==='I'?'アイランド ':v[0]==='Y'?'ヤンキース ':v[0]+'棟 ')+({E:p?'7:30～13:00':'7:30～16:30',L:p?'13:30～19:00':'10:00～19:00',N:'8:00～17:00',M:'9:00～18:00'}[t]||'');}function date(d){let [y,m]=activeMonth.split('-').map(Number);return new Date(y,m-1,d+1)}function publicHoliday(d){return (holidayData[activeMonth]||[]).includes(d+1)}function holiday(d){return [0,6].includes(date(d).getDay())||publicHoliday(d)}
 
 function requiredTime(i,w){return S[i].requiredTime&&(w==='E'||w==='L')}
-function allowed(i,d,v){if((S[i].cEarlyOnly&&(v==='AE'||v==='BE'))||(S[i].cLateOnly&&(v==='AL'||v==='BL')))return false;let w=W[key(i,d)];if(requiredTime(i,w))return ['A','B','C'].some(b=>v===b+w);if(w==='X'&&v==='休')return role(i)!=='deputy';if(w==='X')return role(i)==='deputy'&&v==='YM';if(v==='有'&&w!=='有')return false;if(v==='YM')return false;if(w==='休'||w==='有')return v===w;if(!v||v==='休')return true;if(S[i].inputMode==='listed'&&!['Y','E','L','N','e','l'].includes(w))return false;if(w==='E'||w==='L')return type(v)===w;if(w==='N')return v==='CM'&&['employee','deputy'].includes(role(i));return true}
+function isStaffDay(d){return d>=7&&d<14&&date(d).getDay()===4}
+function mustAttend(i,d){
+ if(!isStaffDay(d)||['休','有'].includes(W[key(i,d)]))return false;
+ return opts(i).some(v=>!off(v)&&matchesWish(i,d,v))
+}
+function allowed(i,d,v){
+ return !(off(v)&&mustAttend(i,d))&&matchesWish(i,d,v)
+}
+function matchesWish(i,d,v){if((S[i].cEarlyOnly&&(v==='AE'||v==='BE'))||(S[i].cLateOnly&&(v==='AL'||v==='BL')))return false;let w=W[key(i,d)];if(requiredTime(i,w))return ['A','B','C'].some(b=>v===b+w);if(w==='X'&&v==='休')return role(i)!=='deputy';if(w==='X')return role(i)==='deputy'&&v==='YM';if(v==='有'&&w!=='有')return false;if(v==='YM')return false;if(w==='休'||w==='有')return v===w;if(!v||v==='休')return true;if(S[i].inputMode==='listed'&&!['Y','E','L','N','e','l'].includes(w))return false;if(w==='E'||w==='L')return type(v)===w;if(w==='N')return v==='CM'&&['employee','deputy'].includes(role(i));return true}
 const roleLabels={director:'施設長',service:'サビ管',deputy:'施設長代理',employee:'社員',part:'パート',island:'アイランド契約社員'};
 function runLimit(i){return role(i)==='director'?5:4}
 function isPart(i){return role(i)==='part'}
@@ -612,6 +620,34 @@ for(let i=0;i<S.length;i++)for(let d=0;d<N;d++){
  const choices=slots.filter(v=>type(v)===w&&allowed(i,d,v));
  put(i,d,choices.find(v=>!B.some(row=>row[d]===v))||choices[0])
 }
+// Reserve attendance before optional shifts consume monthly quotas.
+// Match distinct staff to required slots, trying regular staff before relief.
+const md=days.find(isStaffDay);
+if(md!==undefined){
+ const pool=S.map((_,i)=>i).filter(i=>!B[i][md]&&mustAttend(i,md));
+ const taken=new Map();
+ const missing=slots.filter(v=>!B.some(row=>row[md]===v));
+ const choices=new Map(missing.map(v=>[v,pool.filter(i=>allowedByStaff[i][md].has(v))
+  .map(i=>({i,cost:rank(i,md,v)})).sort((a,b)=>a.cost-b.cost).map(x=>x.i)]));
+ function assign(v,seen,relief){
+  for(const i of choices.get(v)){
+   if(seen.has(i)||(!relief&&leadership(i)))continue;
+   seen.add(i);
+   if(!taken.has(i)||assign(taken.get(i),seen,relief)){taken.set(i,v);return true}
+  }
+  return false
+ }
+ for(const v of missing)if(!assign(v,new Set(),false))assign(v,new Set(),true);
+ for(const [i,v] of taken)put(i,md,v);
+ for(const i of pool){
+  if(B[i][md])continue;
+  const normal=['director','service'].includes(roles[i])?'管N':'CM';
+  const extra=slots.filter(v=>allowedByStaff[i][md].has(v));
+  const load=v=>B.reduce((n,row)=>n+Number(row[md]===v),0);
+  const v=allowedByStaff[i][md].has(normal)?normal:extra.sort((a,b)=>load(a)-load(b))[0];
+  if(v)put(i,md,v)
+ }
+}
 // Match C late and early together, with distinct people, before filling A/B.
 const cSlots=['CL','CE'];
 const priorityDays=days.map(d=>{
@@ -689,6 +725,16 @@ function paidDaySummary(i,r){
  return S[i].name+'　出勤'+work+'日＋有給'+paid+'日＝'+total+'日（'+total*5+'時間）'
 }
 function check(B,details=true){let out=[];
+if(details){
+ const d=B[0]?.findIndex((_,t)=>isStaffDay(t));
+ if(d>=0)B.forEach((row,i)=>{
+  const w=W[key(i,d)];
+  if(off(row[d])&&w!=='休'&&w!=='有'){
+   const reason=!w&&S[i].inputMode==='listed'?'空欄＝出勤不可':'勤務条件を確認';
+   out.push(S[i].name+' '+(d+1)+'日 スタッフ会議 未配置（'+reason+'）')
+  }
+ })
+}
 for(let d=0;d<N;d++)for(const v of ['CL','CE'])if(!B.some(r=>r[d]===v))out.push(`${d+1}日 C棟 ${v==='CE'?'早出':'遅番'}不足（最優先・応援が必要）`);
 for(let d=0;d<N;d++)for(let v of ['AE','BE','AL','BL'])if(!B.some((r,i)=>role(i)!=='island'&&r[d]===v))out.push(`${d+1}日 ${v[0]}棟 ${type(v)==='E'?'早出':'遅番'}不足`);for(let i=0;i<S.length;i++){let r=B[i],work=r.filter(v=>!off(v)).length,paid=r.filter(v=>v==='有').length,total=work+paid,rest=r.filter(v=>v==='休').length,max=S[i].mode==='max',rr=role(i),prev=previousRow(i);if(rr!=='island'){if(isPart(i)){if(S[i].minDays&&total<S[i].minDays){
  const cap=details?paidDayLimit(i):N;
@@ -855,7 +901,7 @@ function clearExtra(){
  epoch++;marks=[];assignments=[];unfilled=[];$('jobRows').replaceChildren();$('template').value='';$('autoExportStatus').textContent='';
 }
 
-const meetingDefs={director:{title:'施設長会議',color:'#BDD7EE'},staff:{title:'スタッフ会議（当日出勤者）',color:'#85E9F3'}};
+const meetingDefs={director:{title:'施設長会議',color:'#BDD7EE'},staff:{title:'スタッフ会議（希望休・有給・出勤不可を除き全員出勤）',color:'#85E9F3'}};
 function meetingAt(month,d){let [y,m]=month.split('-').map(Number);if(new Date(y,m-1,d+1).getDay()!==4)return null;return d<7?meetingDefs.director:d<14?meetingDefs.staff:null}
 function applyMeetingFills(styles,cells,month){let fills=elems(styles,'fills')[0],xfs=elems(styles,'cellXfs')[0],cache=new Map();let rgb=f=>(child(child(f,'patternFill')||f,'fgColor')?.getAttribute('rgb')||'').slice(-6).toUpperCase();
  function idFor(color){let hex=color.slice(1).toUpperCase(),i=Array.from(fills.children).findIndex(f=>rgb(f)===hex);if(i>=0)return i;let f=make(styles,'fill'),p=make(styles,'patternFill'),g=make(styles,'fgColor'),b=make(styles,'bgColor');p.setAttribute('patternType','solid');g.setAttribute('rgb','FF'+hex);b.setAttribute('indexed','64');p.append(g,b);f.append(p);i=fills.children.length;fills.append(f);fills.setAttribute('count',fills.children.length);return i}
