@@ -24,7 +24,7 @@ const api=createHandler({origin,pepper},async(name,a)=>{
 class E{
  constructor(tag){this.tag=tag;this.children=[];this.value='';this.dataset={};this.classList={add(){}}}
  add(x){this.children.push(x)} append(...a){this.children.push(...a)}
- replaceChildren(...a){this.children=a}reset(){}setAttribute(){}
+ replaceChildren(...a){this.children=a}reportValidity(){return true}reset(){}setAttribute(){}
 }
 function page(name,fetch){
  const h=fs.readFileSync(new URL('../night/'+name+'.html',import.meta.url),'utf8')
@@ -63,3 +63,33 @@ a.pin.value=a.again.value='0123';a.pins.onsubmit({preventDefault(){}});await tic
 await a.toggle.onclick();assert(opened);await a.toggle.onclick();assert(!opened)
 await a.get.onclick();assert.equal(a.invite.value,origin+'/central/night/index.html#entry='+entry)
 console.log('PASS night gateway, shared identity, 29 days, 4 options, submit, signout, admin PIN protection, invitation and month controls')
+let savedPlan=null
+const people=Array.from({length:19},(_,i)=>({name:'職員'+i,id:crypto.randomUUID(),tail:i===0?2:0,
+ base:i===1?[null,48]:null,override:null,low:null,high:i===1?48:null,
+ prefs:i===18?null:Object.fromEntries(Array.from({length:31},(_,d)=>[d+1,i===2&&d===1?'有':'Y']))}))
+let conflict=false
+const b=page('admin',async(url,o)=>{
+ const p=JSON.parse(o.body)
+ if(url.includes('/token?'))return Response.json({access_token:'test'})
+ if(url.includes('_plan')){
+  if(p.op==='save'){
+   if(conflict)return Response.json({conflict:true})
+   savedPlan={grid:p.payload.grid,source:p.payload.source,revision:crypto.randomUUID(),at:new Date().toISOString(),stale:false}
+  }
+  if(p.op==='month'){people[1].override=[null,40];people[1].high=40;if(savedPlan)savedPlan.stale=true}
+  return Response.json({source:{people,length:31},saved:savedPlan})
+ }
+ return Response.json({people,months:[],open:false})
+}).el
+b.auth.onsubmit({preventDefault(){}});await tick()
+await b.openPlan.onclick();assert(!b.planner.hidden);assert.match(b.overview.textContent,/未提出：職員18/)
+await b.make.onclick();assert.equal(b.storePlan.disabled,false);await b.storePlan.onclick()
+assert.equal(savedPlan.grid.flat().filter(Boolean).length,186)
+assert(!savedPlan.grid[0].includes(people[0].id));assert(!savedPlan.grid[1].includes(people[2].id))
+assert(!savedPlan.grid.flat().includes(people[18].id))
+assert(savedPlan.grid.flat().reduce((n,x,k)=>n+(x===people[1].id?(k%2?6:8):0),0)<=48)
+await b.openPlan.onclick();assert.match(b.planNote.textContent,/保存済み/)
+b.member.value=people[1].id;b.scope.value='month';b.member.onchange()
+b.high.value='40';await b.ruleSave.onclick();assert.match(b.planNote.textContent,/閲覧専用/)
+await b.make.onclick();conflict=true;await b.storePlan.onclick();assert.match(b.feedback.textContent,/未保存/)
+console.log('PASS planning, carry, limits, paid leave, missing worker, save, resume, stale, revision conflict')

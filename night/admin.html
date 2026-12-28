@@ -10,7 +10,7 @@ button{cursor:pointer;font-weight:600;margin:6px 0}input,select,label{display:bl
 .primary{background:#11675e;color:white;border:none}button:disabled{opacity:.5}#feedback{position:sticky;top:0;z-index:2;background:#e3f5ef;padding:10px;border-radius:10px;color:#175640}#feedback.err{color:#8d2020;background:#ffe9eb}#feedback:empty{display:none}
 summary{cursor:pointer;padding:12px 0}details{border-top:1px solid #dbe6ec}details p{white-space:pre-wrap;overflow-wrap:anywhere}
 #status{background:#eef5fa;padding:12px;border-radius:9px}#logout{float:right}#invite{font-size:14px} [hidden]{display:none!important}
-</style></head><body><main>
+#overview{white-space:pre-line;overflow-wrap:anywhere;background:#eff6fa;padding:12px}#planNote{font-weight:bold;color:#894109}.planGrid{overflow:auto;max-height:54vh}table{border-spacing:0;width:100%;white-space:nowrap;font-size:14px}th,td{padding:6px;border-bottom:1px solid #d1dce0;text-align:center}th,td:first-child{position:sticky;background:#e6f0f5}th{top:0;z-index:1}td:first-child,th:first-child{left:0}th:first-child{z-index:2}.planGrid select{min-width:130px;font-size:14px;padding:8px}.unfilled{background:#ffe1d5}button:disabled{cursor:default;opacity:.54}</style></head><body><main>
 <header><small>セントラル　／　管理者専用</small><h1>夜勤の希望受付</h1></header>
 <p id="feedback" role="status"></p>
 <section id="login"><h2>管理者ログイン</h2><p>日勤と同じ管理者アカウントを使用します。</p>
@@ -19,7 +19,28 @@ summary{cursor:pointer;padding:12px 0}details{border-top:1px solid #dbe6ec}detai
 <div id="panel" hidden><section><button id="logout">ログアウト</button><h2>受付状況</h2>
 <label for="month">対象月</label><input type="month" min="2000-01" max="2099-12" id="month">
 <p id="status"></p><button id="toggle" class="primary">受付開始</button> <button id="refresh">再読み込み</button><p id="opened"></p>
-</section><section><h2>職員のPIN設定</h2>
+</section><section><h2>夜勤の自動作成</h2>
+<p>上で選んだ月の提出済み希望を使います。未提出・空欄・有給の日には配置しません。</p>
+<button id="openPlan" class="primary">時間条件・夜勤案を開く</button>
+<div id="planner" hidden>
+<h3 id="planMonth"></h3>
+<details><summary>職員ごとの最低・上限時間</summary>
+<label for="member">職員</label><select id="member"></select>
+<p id="limits"></p><label for="scope">適用範囲</label>
+<select id="scope"><option value="base">基本条件（個別設定のない全月）</option><option value="month">この月だけ</option></select>
+<p>片方だけ制限する場合はもう片方を空欄にします。両方空欄で保存すると「制限なし」です。月別設定は基本条件より優先されます。</p>
+<label for="low">最低時間</label><input id="low" type="number" min="0" step="any">
+<label for="high">上限時間</label><input id="high" type="number" min="0" step="any">
+<button id="ruleSave" class="primary">条件を保存</button> <button id="ruleReset">この月を基本条件に戻す</button>
+</details>
+<p id="overview"></p>
+<p>各棟に18:45〜翌6:45（実働8時間）と22:00〜翌8:00（実働6時間）を各1名。最大2連勤。前月末は前月の保存案を参照します。</p>
+<p>有給の時間算定は保留中です。備考・日勤との重複は個別に確認してください。</p>
+<button id="make" class="primary">仮案を自動作成</button> <button id="storePlan">仮案を保存</button>
+<p id="planNote" role="status"></p>
+<div id="planResult"></div>
+</div></section>
+<section><h2>職員のPIN設定</h2>
 <p id="progress"></p><label for="person">職員名</label><select id="person"></select><p id="pinInfo"></p>
 <form id="pins" hidden><label for="pin">新しいPIN（数字4桁）</label><input id="pin" type="password" inputmode="numeric" required maxlength="4" pattern="[0-9]{4}" autocomplete="new-password">
 <label for="again">確認用にもう一度入力</label><input id="again" type="password" inputmode="numeric" required maxlength="4" pattern="[0-9]{4}" autocomplete="new-password">
@@ -34,6 +55,7 @@ let jwt='',state=null,busy=false
 function say(s,bad=false){$('feedback').textContent=s;$('feedback').className=bad?'err':''}
 function hide(){$('invite').value='';$('linkBox').hidden=true}
 function clear(){
+ dropPlan();
  jwt='';state=null;hide();$('pins').reset();$('person').replaceChildren();$('list').replaceChildren()
  $('panel').hidden=true;$('login').hidden=false;$('pw').value='';$('pinInfo').textContent=''
 }
@@ -63,6 +85,7 @@ function changePerson(){
  $('pinInfo').textContent=!p?'':p.shared?'日勤のPINを共用します。夜勤側からは変更できません。':p.ready?'設定済み。再設定すると夜勤のログインが解除されます。':'未設定です。本人にのみPINをお伝えください。'
 }
 function draw(m,s){
+ dropPlan();
  const sel=$('person'),prev=sel.value;state={...s,m}
  $('status').textContent=m+'　'+(s.open?'受付中':'受付停止中')+' ／ 提出済み '+s.people.filter(p=>p.submitted).length+'名'
  $('opened').textContent='受付中の月　'+(s.months.map(v=>v.slice(0,7)).join('、')||'なし')
@@ -97,17 +120,17 @@ $('auth').onsubmit=e=>{e.preventDefault();task(async()=>{
   await load();$('login').hidden=true;$('panel').hidden=false
  }catch(e){clear();throw e}
 })}
-$('logout').onclick=()=>task(async()=>{try{await request('/auth/v1/logout?scope=local',{})}finally{clear();say('ログアウトしました。')}})
-$('month').onchange=()=>task(async()=>{const old=state?.m;try{await load()}catch(e){if(old)$('month').value=old;throw e}})
-$('refresh').onclick=()=>task(()=>load())
-$('toggle').onclick=()=>task(async()=>{
+$('logout').onclick=()=>leavePlan()&&task(async()=>{try{await request('/auth/v1/logout?scope=local',{})}finally{clear();say('ログアウトしました。')}})
+$('month').onchange=()=>task(async()=>{const old=state?.m;if(!leavePlan()){$('month').value=old;say('対象月は変更していません。');return}try{await load()}catch(e){if(old)$('month').value=old;throw e}})
+$('refresh').onclick=()=>leavePlan()&&task(()=>load())
+$('toggle').onclick=()=>leavePlan()&&task(async()=>{
  const month=state.m
  if(month!==$('month').value)throw Error('対象月を再読み込みしてください。')
  if(!confirm(month+' の夜勤希望の受付を'+(state.open?'締め切りますか？':'開始しますか？'))){say('変更しませんでした。');return}
  const s=await call(state.open?'close':'open',{month});draw(month,s);say(month+' の受付を'+(s.open?'開始しました。':'締め切りました。'))
 })
 $('person').onchange=changePerson
-$('pins').onsubmit=e=>{e.preventDefault();task(async()=>{
+$('pins').onsubmit=e=>{e.preventDefault();if(!leavePlan())return;task(async()=>{
  const p=state.people.find(p=>p.id===$('person').value),pin=$('pin').value,again=$('again').value;$('pins').reset()
  if(!p||p.shared||!/^\d{4}$/.test(pin)||pin!==again)throw Error('職員と4桁のPINを確認してください。')
  if(!confirm(p.name+' さんの夜勤PINを'+(p.ready?'再設定':'設定')+'しますか？')){say('設定を取り消しました。');return}
@@ -123,4 +146,204 @@ $('get').onclick=()=>task(async()=>{
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('invite').value);say('案内リンクをコピーしました。')}catch{$('invite').select();say('選択されたリンクをコピーしてください。')}}
 $('hide').onclick=hide
 window.addEventListener('pagehide',clear)
+const shifts=['18:45','22:00'],hours=[8,6]
+function inspect(staff,plan){
+ const problems=[],worked=staff.map(()=>0),count=staff.map(()=>0),runs=staff.map(p=>p.prev),paid=staff.map(p=>p.days.filter(x=>x==='有').length)
+ plan.forEach((row,d)=>{
+  if(row.length!==6)throw Error('配置枠が不正です')
+  const seen=new Set()
+  row.forEach((id,k)=>{
+   const slot=d+1+'日 '+ 'ABC'[k>>1]+'棟 '+shifts[k%2]
+   if(id===null){problems.push(slot+' 不足');return}
+   const p=staff[id]
+   if(seen.has(id))problems.push(slot+' 重複')
+   seen.add(id)
+   if(!['両',shifts[k%2]].includes(p.days[d]))problems.push(slot+' 勤務不可')
+   worked[id]+=hours[k%2];count[id]++
+  })
+  staff.forEach((p,i)=>{
+   runs[i]=seen.has(i)?runs[i]+1:0
+   if(runs[i]>2)problems.push(p.name+' '+(d+1)+'日 連勤超過')
+  })
+ })
+ let deficit=0
+ const status=staff.map((p,i)=>{
+  if(p.max!=null&&worked[i]>p.max)problems.push(p.name+' 上限超過')
+  if(paid[i])return '有給 '+paid[i]+'日・算定保留'
+  if(worked[i]<(p.min??0)){deficit+=p.min-worked[i];problems.push(p.name+' 最低時間まであと'+(p.min-worked[i])+'時間');return '最低未達'}
+  return p.min==null&&p.max==null?'制限なし':'範囲内'
+ })
+ return {worked,count,problems,status,paid,deficit}
+}
+function build(staff){
+ const n=staff[0].days.length
+ for(const p of staff)if(p.days.length!==n||![0,1,2].includes(p.prev)||[p.min,p.max].some(v=>v!=null&&(!Number.isFinite(v)||v<0))||(p.min??0)>(p.max??Infinity))throw Error('勤務条件を確認してください')
+ let best,score=Infinity,seed=711
+ const rnd=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
+ for(let trial=0;trial<80;trial++){
+  const worked=staff.map(()=>0),run=staff.map(p=>p.prev),plan=[]
+  for(let d=0;d<n;d++){
+   const rank=staff.map((p,i)=>{
+    const gap=Math.max(0,(p.min??0)-worked[i])
+    return worked[i]*0.4+run[i]*4-gap*2+rnd()*25
+   })
+   const choices=[0,1].map(t=>staff.map((p,i)=>i).filter(i=>run[i]<2&&['両',shifts[t]].includes(staff[i].days[d])&&worked[i]+hours[t]<=(staff[i].max??Infinity)).sort((a,b)=>rank[a]-rank[b]))
+   const row=Array(6).fill(null),used=new Map()
+   function match(k,seen){
+    for(const i of choices[k%2]){
+     if(seen.has(i))continue
+     seen.add(i)
+     if(!used.has(i)||match(used.get(i),seen)){
+      used.set(i,k);row[k]=i;return true
+     }
+    }
+    return false
+   }
+   const first=choices[0].length<=choices[1].length?0:1
+   for(const k of [0,2,4,1,3,5])match(k^first,new Set())
+   row.forEach((i,k)=>{if(i!==null)worked[i]+=hours[k%2]})
+   staff.forEach((p,i)=>run[i]=used.has(i)?run[i]+1:0)
+   plan.push(row)
+  }
+  const audit=inspect(staff,plan)
+  const loss=plan.flat().filter(x=>x===null).length*100000+audit.deficit
+  if(loss<score){best={plan,...audit};score=loss}
+  if(score===0)break
+ }
+ return best
+}
+function planningStaff(snapshot){
+ const n=snapshot.length
+ if(!Number.isInteger(n)||n<28||n>31)throw Error('対象月の日数を確認してください。')
+ return snapshot.people.map(p=>({
+  ...p,prev:p.tail??0,min:p.prefs?p.low:null,max:p.high,
+  days:Array.from({length:n},(_,d)=>({E:'18:45',L:'22:00',Y:'両','有':'有'}[p.prefs?.[d+1]]||''))
+ }))
+}
+function encodeRows(plan,staff){return plan.map(row=>row.map(i=>i===null?null:staff[i].id))}
+function decodeRows(plan,staff){
+ const index=new Map(staff.map((p,i)=>[p.id,i]))
+ return plan.map(row=>row.map(id=>{
+  if(id===null)return null
+  if(!index.has(id))throw Error('保存した勤務表の職員を確認できません。')
+  return index.get(id)
+ }))
+}
+let planning=null,draft=null
+const planDirty=()=>!!draft
+function dropPlan(){
+ planning=draft=null;$('planner').hidden=true
+ for(const k of ['member','overview','limits','planNote','planResult','planMonth'])$(k).replaceChildren()
+ $('low').value=$('high').value=''
+}
+function leavePlan(){return !planDirty()||confirm('夜勤案に未保存の変更があります。破棄しますか？')}
+function showLimits(){
+ const p=planning.source.people.find(p=>p.id===$('member').value)
+ if(!p)return
+ const fmt=a=>a?(a[0]??'指定なし')+' ～ '+(a[1]??'指定なし'):'未確認'
+ $('limits').textContent='基本（最低～上限） '+fmt(p.base)+' ／ この月 '+(p.override?fmt(p.override):'基本を使用')
+ const a=$('scope').value==='base'?p.base:(p.override||p.base)
+ $('low').value=a?.[0]??'';$('high').value=a?.[1]??''
+ $('ruleReset').disabled=!p.override
+}
+function planDraw(){
+ const {source,saved}=planning,old=!draft&&saved?.stale
+ const show=old?saved.source:source,staff=planningStaff(show)
+ const plan=draft||(saved?decodeRows(saved.grid,staff):null)
+ const missing=(test)=>source.people.filter(test).map(p=>p.name).join('、')||'なし'
+ $('overview').textContent=['提出済み '+source.people.filter(p=>p.prefs).length+'名 ／ '+source.people.length+'名',
+ '未提出：'+missing(p=>!p.prefs),'時間条件が未確認：'+missing(p=>!p.override&&!p.base),
+ '前月末未確認（当月のみ判定）：'+missing(p=>p.prefs&&p.tail===null)].join('\n')
+ $('make').disabled=!source.people.some(p=>p.prefs)
+ $('storePlan').disabled=!draft||!draft.some(r=>r.some(x=>x!==null))
+ $('planNote').textContent=draft?'仮案・未保存です。確認後に「仮案を保存」を押してください。':saved?(old?'希望・時間条件・前月の内容に変更があります。旧案は閲覧専用です。再作成してください。':'保存済みの仮案です。')+' 保存日時 '+new Date(saved.at).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo'}):'この月の保存案はありません。'
+ const box=$('planResult');box.replaceChildren()
+ if(!plan)return
+ const a=inspect(staff,plan),slots=plan.length*6,empty=plan.flat().filter(x=>x===null).length
+ box.append(text('h3','配置 '+(slots-empty)+'／'+slots+'枠　不足 '+empty+'枠'))
+ if(a.problems.length){
+  const list=text('details','');list.append(text('summary','要確認 '+a.problems.length+'件（不足・勤務条件）'),text('p',a.problems.join('\n')));box.append(list)
+ }
+ const table=(headers,rows)=>{
+  const wrap=text('div',''),t=text('table','');wrap.className='planGrid'
+  for(const [j,row] of [headers,...rows].entries()){
+   const tr=text('tr','');for(const val of row){
+    const td=text(j?'td':'th','');if(typeof val==='object')td.append(val);else td.textContent=val;tr.append(td)
+   }t.append(tr)
+  }wrap.append(t);box.append(wrap)
+ }
+ if(!old)box.append(text('p','各枠の候補から変更できます。勤務を外す場合は「不足」を選択してください。変更後は保存が必要です。'))
+ table(['開始日',...['A','B','C'].flatMap(x=>shifts.map(t=>x+'棟 '+t))],plan.map((row,d)=>[(d+1)+'日',...row.map((i,k)=>{
+  if(old)return staff[i]?.name||'不足'
+  const sel=text('select','');sel.setAttribute('aria-label',(d+1)+'日 '+'ABC'[k>>1]+'棟 '+shifts[k%2])
+  sel.add(new Option('不足',''))
+  staff.forEach((p,j)=>{
+   if(j===i||(['両',shifts[k%2]].includes(p.days[d])&&!row.includes(j)&&
+     a.worked[j]+hours[k%2]<=(p.max??Infinity)&&canCover(j,d)))sel.add(new Option(p.name,String(j)))
+  })
+  function canCover(j,d){
+   let n=staff[j].prev
+   for(let u=0;u<plan.length;u++){
+    n=u===d||plan[u].includes(j)?n+1:0
+    if(n>2)return false
+   }return true
+  }
+  sel.value=i===null?'':String(i)
+  if(i===null)sel.className='unfilled'
+  sel.onchange=()=>{
+    const x=box.querySelector('.planGrid'),pos=[x.scrollLeft,x.scrollTop]
+    draft=plan.map(r=>r.slice());draft[d][k]=sel.value===''?null:Number(sel.value);planDraw()
+    const y=box.querySelector('.planGrid');y.scrollLeft=pos[0];y.scrollTop=pos[1]
+  }
+  return sel
+ })]))
+ box.append(text('h3','月間集計（有給の時間は未加算）'))
+ table(['職員','回数','実働時間','最低','上限','状況'],staff.map((p,i)=>[p.name,a.count[i],a.worked[i],p.low??'—',p.high??'—',!p.prefs?'未提出':a.paid[i]?a.status[i]:!p.base&&!p.override?'条件未確認':a.status[i]]))
+}
+async function planCall(op,extra={}){
+ if(!state||state.m!==$('month').value)throw Error('対象月を再読み込みしてください。')
+ const r=await request('/rest/v1/rpc/central_night_plan',{op,payload:{month:state.m,...extra}})
+ if(r.conflict)throw Error('別の画面で保存されたか、希望・条件が変更されました。今回の変更は未保存です。「時間条件・夜勤案を開く」で読み直してください。')
+ return r
+}
+function acceptPlan(r){
+ const id=$('member').value
+ planning=r;draft=null;$('planner').hidden=false;$('planMonth').textContent=state.m+'　夜勤案'
+ $('member').replaceChildren()
+ r.source.people.forEach(p=>$('member').add(new Option(p.name,p.id)))
+ if(r.source.people.some(p=>p.id===id))$('member').value=id
+ showLimits();planDraw()
+}
+$('openPlan').onclick=()=>task(async()=>{
+ if(!leavePlan()){say('現在の案を維持しました。');return}
+ acceptPlan(await planCall('view'));say('最新の夜勤条件と仮案を読み込みました。')
+})
+$('scope').onchange=$('member').onchange=showLimits
+function rules(reset){return task(async()=>{
+ const p=planning.source.people.find(x=>x.id===$('member').value)
+ const base=!reset&&$('scope').value==='base'
+ const val=k=>$(k).value===''?null:Number($(k).value)
+ const low=val('low'),high=val('high')
+ if(!reset&&(!$('low').reportValidity()||!$('high').reportValidity()||(low??0)>(high??Infinity)))throw Error('最低・上限時間を確認してください。')
+ if(!leavePlan()||!confirm(p.name+' さんの'+(reset?state.m+' の月別設定を解除':base?'基本条件を保存（個別設定のない全月に適用）':state.m+' の条件を保存')+'しますか？')){say('保存を取り消しました。');return}
+ acceptPlan(await planCall(reset?'reset':base?'base':'month',{id:p.id,expected:base?p.base:p.override,low,high}))
+ say('時間条件を保存しました。')
+})}
+$('ruleSave').onclick=()=>rules(false)
+$('ruleReset').onclick=()=>rules(true)
+$('make').onclick=()=>task(async()=>{
+ if(!leavePlan()){say('作成を取り消しました。');return}
+ const r=await planCall('view')
+ if(!r.source.people.some(p=>p.prefs))throw Error('提出済みの希望がありません。')
+ const result=build(planningStaff(r.source))
+ acceptPlan(r);draft=result.plan;planDraw();say('仮案を作成しました。保存前に不足と勤務条件をご確認ください。')
+})
+$('storePlan').onclick=()=>task(async()=>{
+ if(!draft||!draft.flat().some(x=>x!==null))throw Error('配置された勤務がありません。')
+ if(!confirm(state.m+' の夜勤仮案を'+(planning.saved?'上書き':'保存')+'しますか？ 不足 '+draft.flat().filter(x=>x===null).length+'枠。勤務の確定は行いません。')){say('保存を取り消しました。');return}
+ const {source,saved}=planning
+ acceptPlan(await planCall('save',{source,grid:encodeRows(draft,planningStaff(source)),revision:saved?.revision??null}))
+ say('夜勤仮案を保存しました。')
+})
+window.addEventListener('beforeunload',e=>{if(planDirty()){e.preventDefault();e.returnValue=''}})
 </script></body></html>
