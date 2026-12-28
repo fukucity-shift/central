@@ -4,8 +4,10 @@ const roles=['director','deputy','service','employee','employee','employee',...A
 const staff=roles.map((role,i)=>({id:uid(i+1),staff_code:'C'+(i+1),display_name:'架空'+(i+1),active:true}));
 const cfg=roles.map((role,i)=>({staff_id:uid(i+1),blank_means_available:i!==9,settings:{role,duty:i===8?'first':'both',...(i===7?{early_building:'C',late_building:'C'}:{})}}));
 const sub=periods.flatMap((p,pi)=>roles.map((role,i)=>({period_id:p.id,staff_id:uid(i+1),submitted_at:'2026-12-20T01:00:00Z',updated_at:'2026-12-20T01:00:00Z',preferences:i===9?Object.fromEntries(Array.from({length:pi?28:31},(_,j)=>[j+1,'Y']).filter(([d])=>d!==(pi?11:14))):i===3?{[pi?11:14]:'休'}:i===6?{[pi?11:14]:'有'}:i===7?{[pi?11:14]:'L'}:{},monthly_settings:{},notes:''})));
-const saved=new Map(),writes=[],confirmations=[];let fail=false,hold=0,dialogAccept=true,lostResponse=false;
+const events=[],saved=new Map(),writes=[],confirmations=[];let fail=false,hold=0,dialogAccept=true,lostResponse=false;
+let downloaded;
 class E{
+ click(){if(this.tag==="a")downloaded=this.download}
  constructor(tag='div'){this.tag=tag;this.children=[];this.value='';this.className='';this.hidden=false;this.disabled=false;this.listeners={};this.style={}}
  append(...xs){this.children.push(...xs)} add(x){this.append(x)} replaceChildren(...xs){this.children=xs} setAttribute(k,v){this[k]=v} removeAttribute(k){delete this[k]} reset(){} reportValidity(){return true} addEventListener(k,fn){this.listeners[k]=fn} get valueAsNumber(){return +this.value}
  createTHead(){let x=new E('thead');this.append(x);return x} createTBody(){let x=new E('tbody');this.append(x);return x} insertRow(){let x=new E('tr');this.append(x);return x} insertCell(){let x=new E('td');this.append(x);return x}
@@ -17,6 +19,7 @@ new Function(script);
 async function fetchMock(url,opts){
  const u=new URL(url),path=u.pathname,params=u.searchParams,m=opts.method,data=opts.body?JSON.parse(opts.body):null;
  const reply=(json,status=200)=>({ok:status>=200&&status<300,status,text:async()=>JSON.stringify(json)});
+ if(path.endsWith('/day_roster_events'))return reply(events);
  if(path.endsWith('/staff'))return reply(staff);
  if(path.endsWith('/staff_shift_settings'))return reply(cfg);
  if(path.endsWith('/shift_submissions'))return reply(sub.filter(s=>!params.has('period_id')||params.get('period_id')==='eq.'+s.period_id));
@@ -28,6 +31,13 @@ async function fetchMock(url,opts){
   assert.equal(opts.headers.Prefer,'return=representation');assert.equal(opts.headers.Authorization,'Bearer mock');
   if(m==='POST'&&saved.has(pid))return reply({message:'duplicate'},409);
   if(m==='PATCH'&&(!saved.has(pid)||params.get('roster_data->>revision')!=='eq.'+saved.get(pid).roster_data.revision))return reply([]);
+  const d=data.roster_data,old=saved.get(pid)?.roster_data;
+  if(d.lock_action){
+   assert.equal(d.expected_revision,old.revision);
+   const action=d.lock_action;
+   delete d.lock_action;delete d.expected_revision;
+   events.unshift({action,actor_id:admin,happened_at:data.updated_at,snapshot:structuredClone(d)})
+  }else if(old?.status==='final')return reply({},403);
   assert.equal(data.roster_data.period_id,pid);const row={period_id:pid,roster_data:data.roster_data,updated_at:data.updated_at};
   saved.set(pid,row);writes.push({method:m,pid,data:structuredClone(data.roster_data)});if(lostResponse){lostResponse=false;throw Error('mock response lost after commit')}return reply([row],m==='POST'?201:200);
  }
@@ -77,6 +87,26 @@ function change(p,i=20){
  // If response is lost after committing, verify the exact new revision.
  lostResponse=true;change(p,110);await waitSave(p);assert.deepEqual(p.plan(),saved.get(periods[0].id).roster_data.people.map(r=>r.shifts));
  console.log('PASS timeout after successful write');
+ const other=tab();other.select(periods[0].id);await status(other,/保存済みの案を復元/);
+ const lock=()=>p.el.lockPlan.onclick(),savedPlan=p.plan(),n=writes.length;
+ dialogAccept=false;await lock();assert.equal(writes.length,n);assert.match(confirmations.at(-1),/要確認 [0-9]+件/);dialogAccept=true;
+ await lock();assert.match(p.status(),/確定済み/);
+ assert(p.el.makePlan.disabled&&p.el.planTable.querySelectorAll('select').every(e=>e.disabled));
+ assert(!p.el.copyExcel.disabled&&!p.el.downloadPlan.disabled);
+ p.el.downloadPlan.onclick();assert.match(downloaded,/確定_2027-01/);
+ await p.make();assert.equal(writes.length,n+1);
+ change(other);await status(other,/別の画面/);assert.equal(writes.length,n+1);
+ const resume=tab();resume.select(periods[0].id);await status(resume,/確定済み/);assert.deepEqual(resume.plan(),savedPlan);
+ const next=tab();next.select(periods[1].id);await status(next,/保存済みの案を復元/);assert.match(next.el.prevStatus.textContent,/確定済み/);
+ await lock();assert.match(p.status(),/解除しました/);change(p);await waitSave(p);await lock();
+ await p.el.historyBtn.onclick();assert.equal(p.el.lockHistory.children.length,4);
+ assert.match(p.el.lockHistory.children[1].children[1].textContent,/変更.* [1-9]/);
+ const pref=sub[0].preferences;pref['3']='休';
+ const late=tab();late.select(periods[0].id);await status(late,/確定後に希望/);
+ assert(!late.el.downloadPlan.disabled&&!late.el.lockPlan.disabled);
+ await late.el.lockPlan.onclick();assert.match(late.status(),/閲覧専用/);assert(late.el.lockPlan.disabled);
+ delete pref['3'];
+ console.log('PASS finalize, cancellation, conflict, locked export controls, previous month, unlock, history and stale inputs');
  // Changed staff ordering should not change hash or shift mapping.
  staff.reverse();const p3=tab();p3.select(periods[0].id);await status(p3,/保存済みの案を復元/);assert.deepEqual(p3.plan(),p.plan());
  console.log('PASS restore despite staff order change');

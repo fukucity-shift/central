@@ -63,15 +63,18 @@ table{font-size:18px}
 #detailContents .open{background:#f0f7ff;color:#335678}
 @media(max-width:600px){.wishNav select{flex-basis:100%}.wishNav button{flex:1}.wishStats span{font-size:15px}}
 </style></head>
-<body><main><header><h1>セントラル 管理者用</h1>日勤・管理者用 v27</header><p id="message" role="status"></p>
+<body><main><header><h1>セントラル 管理者用</h1>日勤・管理者用 v28</header><p id="message" role="status"></p>
 <section id="login"><h2>管理者ログイン</h2><form id="loginform"><label for="email">メールアドレス</label><input id="email" type="email" required autocomplete="username"><label for="password">パスワード</label><input id="password" type="password" required autocomplete="current-password"><button>ログイン</button></form><p class="muted">ログインに成功すると、このブラウザにメールアドレスだけを記憶します。<br>Supabase本体のログインとは別の管理者アカウントです。</p></section>
 <section id="mfa" hidden><h2>二段階認証</h2><div id="enrollment" hidden><p class="warn">認証アプリを開き、QRコードを読み取ってください。QRコードや設定キーを撮影・共有しないでください。</p><button id="enroll" type="button">認証アプリを登録</button><div id="secretbox" hidden><img id="qr" alt="認証アプリ登録用QRコード" hidden><details><summary>手動入力する場合</summary><code id="secret"></code></details></div></div><form id="verifyform" hidden><label for="code">認証アプリの6桁コード</label><input id="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required><button>認証する</button></form><button class="secondary" id="back">ログアウト</button></section>
 <section id="dashboard" hidden><div class="row"><h2>勤務希望 管理者メニュー</h2><button class="secondary" id="logout">ログアウト</button></div><p class="ok">管理者認証済み</p><p class="warn">職員用の一覧にはPIN設定済みの有効な職員が表示されます。日勤のシフト案はExcelに保存できます。</p><button id="reload" class="secondary">再読み込み</button><h3>職員一覧</h3><table><thead><tr><th>職員名</th><th>状態</th></tr></thead><tbody id="staff"></tbody></table><h3>職員登録・変更</h3><form id="staffForm"><label for="editStaff">対象職員</label><select id="editStaff"><option value="">新規登録</option></select><label for="staffName">職員名</label><input id="staffName" maxlength="100" required><label for="staffRole">勤務区分</label><select id="staffRole" required><option value="employee">社員</option><option value="part">パート</option><option value="director">施設長</option><option value="service">サービス管理責任者</option><option value="deputy">施設長代理</option><option value="island">アイランド勤務</option></select><label for="staffDuty">入浴・買物の担当条件</label><select id="staffDuty"><option value="both">入浴・買物</option><option value="shop">買物のみ</option><option value="first">買物優先</option><option value="none">対象外</option></select><label for="staffBlank">希望の空欄の扱い</label><select id="staffBlank"><option value="true">出勤可能</option><option value="false">出勤不可</option></select><label for="staffActive">利用状態</label><select id="staffActive"><option value="true">有効</option><option value="false">無効（ログイン停止）</option></select><button type="submit">職員情報を保存</button></form><h3>職員PINの設定・再設定</h3><form id="pinForm"><p class="muted">上の対象職員を選択してください。設定済みPINを表示することはできません。</p><label for="newPin">新しい4桁のPIN</label><input id="newPin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" required><label for="confirmPin">確認入力</label><input id="confirmPin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" required><button type="submit">PINを設定</button></form><h3>受付状況</h3><table><thead><tr><th>対象月</th><th>受付</th><th>提出数</th></tr></thead><tbody id="periods"></tbody></table><h3>勤務希望と日勤シフト</h3><label for="detailMonth">対象月</label><select id="detailMonth"></select><p id="detailSummary" class="muted"></p>
 <div id="planner">
 <div id="rosterPanel" class="row" style="border:1px solid #c7d6de;border-radius:8px;padding:12px;margin:12px 0">
  <div style="flex:1;min-width:220px"><strong>月別シフト保存</strong><p id="rosterStatus" role="status" aria-live="polite" class="muted" style="margin:4px 0">保存状況を確認中…</p></div>
+ <button id="lockPlan" type="button" hidden>勤務表を確定する</button>
+ <button id="historyBtn" type="button" class="secondary">確定・解除履歴</button>
  <button type="button" id="openRoster" class="secondary">保存済みの案を開く</button><button type="button" id="retryRoster" hidden>再保存</button>
 </div>
+<div id="lockHistory"></div>
 <details><summary>配置条件・月間日数</summary><p class="muted">社員等は公休日数、パートは有給を含む勤務日数を設定します。原則3日勤務後に休みを入れ、4連勤以上を避けます。前月末の勤務は保存済みの日勤案から引き継ぎます。</p><div id="limits"></div></details>
 <details id="dutyConfig"><summary>入浴・買物の担当条件</summary>
 <p>職員情報の保存値を反映しています。ここでの変更は今回の案だけに適用します。次回以降も使う場合は「職員登録・変更」で保存してください。</p>
@@ -331,7 +334,7 @@ $('logout').onclick=logout;$('back').onclick=logout;$('reload').onclick=()=>run(
 window.addEventListener('pagehide',reset);
 
 ;(()=>{
-const key=(i,d)=>i+','+d;const off=v=>!v||v==='休'||v==='有';const type=v=>v?.slice(1,2);const opts=i=>['','休','有',...(role(i)==='island'?['IM']:role(i)==='service'?['管N']:role(i)==='director'?['管N','AE','BE','CE','AL','BL','CL']:['AE','BE','CE','AL','BL','CL',...(isPart(i)?[]:['CN','CM',...(role(i)==='deputy'?['YM']:[])])])];function label(v,i){if(!v||v==='休'||v==='有')return v||'未配置';let t=type(v),p=isPart(i);return (v[0]==='管'?'':v[0]==='I'?'アイランド ':v[0]==='Y'?'ヤンキース ':v[0]+'棟 ')+({E:p?'7:30～13:00':'7:30～16:30',L:p?'13:30～19:00':'10:00～19:00',N:'8:00～17:00',M:'9:00～18:00'}[t]||'');}function date(d){let [y,m]=activeMonth.split('-').map(Number);return new Date(y,m-1,d+1)}function publicHoliday(d){return (holidayData[activeMonth]||[]).includes(d+1)}function holiday(d){return [0,6].includes(date(d).getDay())||publicHoliday(d)}
+const key=(i,d)=>i+','+d;const off=v=>!v||v==='休'||v==='有';const type=v=>v?.slice(1,2);const opts=i=>['','休','有',...(role(i)==='island'?['IM']:role(i)==='service'?['管N']:role(i)==='director'?['管N','AE','BE','CE','AL','BL','CL']:['AE','BE','CE','AL','BL','CL',...(isPart(i)?[]:['CN','CM',...(role(i)==='deputy'?['YM']:[])])])];function label(v,i,p=isPart(i)){if(!v||v==='休'||v==='有')return v||'未配置';let t=type(v);return (v[0]==='管'?'':v[0]==='I'?'アイランド ':v[0]==='Y'?'ヤンキース ':v[0]+'棟 ')+({E:p?'7:30～13:00':'7:30～16:30',L:p?'13:30～19:00':'10:00～19:00',N:'8:00～17:00',M:'9:00～18:00'}[t]||'');}function date(d){let [y,m]=activeMonth.split('-').map(Number);return new Date(y,m-1,d+1)}function publicHoliday(d){return (holidayData[activeMonth]||[]).includes(d+1)}function holiday(d){return [0,6].includes(date(d).getDay())||publicHoliday(d)}
 
 function requiredTime(i,w){return S[i].requiredTime&&(w==='E'||w==='L')}
 function isStaffDay(d){return d>=7&&d<14&&date(d).getDay()===4}
@@ -771,14 +774,14 @@ async function previousFor(p){
   const row=prior&&await readRoster(prior);
   if(!row)return {month,reason:'未保存'};
   const data=decodeRoster(row.roster_data,prior);
-  return {month,stamp:dateLabel(row.updated_at),rows:new Map(data.staff.map((s,i)=>[s.id,data.a[i]]))}
+  return {month,revision:row.roster_data.revision,final:row.roster_data.status==='final',stamp:dateLabel(row.updated_at),rows:new Map(data.staff.map((s,i)=>[s.id,data.a[i]]))}
  }catch{return {month,reason:'読み込み失敗'}}
 }
 function previousSummary(){
  const p=roster.previous,head='月またぎ連勤チェック ／ '+p.month+' ';
  if(!p.rows)return head+p.reason+'。当月のみ判定。前月末の勤務を別途確認してください。';
  const missing=S.filter(s=>!p.rows.has(s.id));
- return head+'保存済み日勤案（未確定・'+p.stamp+'）を参照。照合 '+(S.length-missing.length)+'／'+S.length+'名。'+
+ return head+(p.final?'日勤勤務表（確定済み・':'保存済み日勤案（未確定・')+p.stamp+'）を参照。照合 '+(S.length-missing.length)+'／'+S.length+'名。'+
   (missing.length?'前月記録なし・当月のみ判定　'+missing.map(s=>s.name).join('、'):'')
 }
 function showPrevious(){
@@ -789,7 +792,7 @@ function discard(){clearExtra();
  A=[];$('draft').hidden=true;$('planTable').replaceChildren();$('issues').replaceChildren();$('planStatus').textContent='';
 }
 window.clearPlan=()=>{
- roster=null;discard();$('dutyOptions').replaceChildren();S=[];W={};F={};skipped=[];problems=[];activeMonth='';
+ roster=null;$('lockHistory').replaceChildren();discard();$('dutyOptions').replaceChildren();S=[];W={};F={};skipped=[];problems=[];activeMonth='';
  $('limits').replaceChildren();$('skip').textContent='';$('prevStatus').textContent='';$('planner').hidden=true;
 };
 window.preparePlan=()=>{
@@ -801,7 +804,7 @@ window.preparePlan=()=>{
  void loadRoster(c)
 };
 $('makePlan').onclick=async()=>{
- const c=roster;if(!c||!live(c)||c.loading||c.saving||c.conflict||c.invalid)return;
+ const c=roster;if(!c||locked(c)||!live(c)||c.loading||c.saving||c.conflict||c.invalid)return;
  for(const el of $('limits').querySelectorAll('input'))if(!el.reportValidity())return;
  if(c.stale){
   if(c.dirty&&!confirm('未保存の修正を破棄して最新の希望を読み込みますか？'))return;
@@ -837,7 +840,7 @@ function review(){renderHours();
  $('issues').replaceChildren(...problems.map(t=>node('li',t)));
 }
 function render(restored=false){
- $('planStatus').textContent='';$('draft').hidden=false;$('planTitle').textContent=activeMonth+' 日勤案';
+ $('planStatus').textContent='';$('draft').hidden=false;$('planTitle').textContent=titleFor(roster);
  const table=$('planTable');table.replaceChildren();let head=table.createTHead().insertRow();head.append(node('th','職員'));
  for(let d=0;d<N;d++){let th=node('th',day(d));if(meeting(d))th.append(node('small',meeting(d)));if(holiday(d))th.className='holiday';head.append(th)}
  const body=table.createTBody();
@@ -861,16 +864,16 @@ function render(restored=false){
    if(leadership(i)&&!w&&['E','L'].includes(type(A[i][d]))){
     const hint=node('small','不足補充');td.append(hint);sel.oninput=()=>{hint.hidden=true}
    }
-   paint();sel.onchange=()=>{if(roster?.loading||roster?.stale||roster?.conflict||roster?.invalid){sel.value=A[i][d];paint();return}A[i][d]=sel.value;paint();allocate();queueRosterSave()};
+   paint();sel.onchange=()=>{if(locked(roster)||roster?.loading||roster?.stale||roster?.conflict||roster?.invalid){sel.value=A[i][d];paint();return}A[i][d]=sel.value;paint();allocate();queueRosterSave()};
    marks[i][d]=node('small');td.append(marks[i][d]);if(w)td.append(node('small',({E:'午前希望',L:'午後希望',N:'通常希 9:00～18:00',X:'ヤンキース'})[w]||wishLabels[w]));
   })
  });if(restored)showJobs();else allocate();$('grid').scrollLeft=0;syncRosterControls();
 }
 $('downloadPlan').onclick=()=>{
- if(!A.length||roster?.loading||roster?.stale||roster?.conflict||roster?.invalid)return;
+ if(!A.length||roster?.loading||(roster?.stale&&!locked(roster))||roster?.conflict||roster?.invalid)return;
  const dates=Array.from({length:N},(_,d)=>day(d)+' '+meeting(d));
  const sheets=[
- ['日勤案',[[activeMonth+' 日勤案',...dates,'勤務','有給','公休','実働(h・パート以外8h換算)','有給込(h・同換算)'],...A.map((row,i)=>[S[i].name,...row.map(v=>label(v,i)),row.filter(v=>!off(v)).length,row.filter(v=>v==='有').length,row.filter(v=>v==='休').length,...hoursFor(i,row).slice(2)])]],
+ ['日勤案',[[titleFor(roster),...dates,'勤務','有給','公休','実働(h・パート以外8h換算)','有給込(h・同換算)'],...A.map((row,i)=>[S[i].name,...row.map(v=>label(v,i)),row.filter(v=>!off(v)).length,row.filter(v=>v==='有').length,row.filter(v=>v==='休').length,...hoursFor(i,row).slice(2)])]],
  ['勤務希望',[[activeMonth,...dates,'空欄の扱い'],...S.map((s,i)=>[s.name,...dates.map((_,d)=>wishText(W[key(i,d)],s.role)||''),s.inputMode==='open'?'出勤可能':'出勤不可'])]],
  ['担当一覧',[['日付',...jobs.map(j=>j.title)],...assignments.map((a,d)=>[day(d),...jobs.map((j,k)=>j.days.includes(date(d).getDay())?S[a[k]]?.name||'未配置':'—')])]],
  ['要確認',[['配置チェック　'+problems.length+'件'],[previousSummary()],['個別の備考は別途確認してください。'],...problems.map(v=>[v])]]];
@@ -884,7 +887,7 @@ $('downloadPlan').onclick=()=>{
  put('xl/workbook.xml',`<workbook xmlns="${main}" xmlns:r="${rel}"><sheets>`+sheets.map(([name],i)=>`<sheet name="${name}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join('')+'</sheets></workbook>');
  const escape=x=>String(x).replace(/[\x00-\x1f]/g,' ').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
  sheets.forEach(([,rows],i)=>put('xl/'+paths[i],`<worksheet xmlns="${main}"><sheetViews><sheetView workbookViewId="0"><pane xSplit="1" ySplit="1" topLeftCell="B2" activePane="bottomRight" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="${rows[0].length}" width="${i===3?85:26}" customWidth="1"/></cols><sheetData>`+rows.map(row=>'<row>'+row.map(v=>typeof v==='number'?'<c><v>'+v+'</v></c>':'<c t="inlineStr"><is><t>'+escape(v)+'</t></is></c>').join('')+'</row>').join('')+'</sheetData><pageSetup orientation="landscape" fitToWidth="1"/></worksheet>'));
- const a=node('a');a.href=URL.createObjectURL(zip(files));a.download='セントラル日勤案_'+activeMonth+'.xlsx';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+ const a=node('a');a.href=URL.createObjectURL(zip(files));a.download=(locked(roster)?'セントラル日勤確定_':'セントラル日勤案_')+activeMonth+'.xlsx';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
 };
 
 const jobs=[
@@ -898,7 +901,7 @@ function settingsFor(s,kind,savedDuty){
  if(!['employee','part'].includes(kind)){s.duty='none';return}
  const l=node('label',s.name),pick=node('select');
  for(const [v,t] of [['both','入浴・買物'],['shop','買物のみ'],['first','買物優先'],['none','対象外']])pick.add(new Option(t,v));
- s.duty=pick.value=dutyValue(kind,savedDuty);pick.onchange=()=>{if(roster?.loading||roster?.stale||roster?.conflict||roster?.invalid){pick.value=s.duty;return}s.duty=pick.value;if(A.length){allocate();queueRosterSave()}};
+ s.duty=pick.value=dutyValue(kind,savedDuty);pick.onchange=()=>{if(locked(roster)||roster?.loading||roster?.stale||roster?.conflict||roster?.invalid){pick.value=s.duty;return}s.duty=pick.value;if(A.length){allocate();queueRosterSave()}};
  l.append(pick);$('dutyOptions').append(l)
 }
 function allocate(){
@@ -954,7 +957,7 @@ const legend=cells.get('N3'),ymFill=legend?Number(xfs.children[Number(legend.get
 for(let i=0;i<S.length;i++)for(let d=0;d<31;d++){let cell=cells.get(col(d+2)+(map[i]+6));if(!cell)continue;let old=cell.getAttribute('s')||0,base=xfs.children[+old],fid=+base.getAttribute('fillId')||0,color=dutyColor(k,i,d);if(d<N&&A[i][d]==='YM'&&ymFill)cell.setAttribute('s',style(old,ymFill));else if(color)cell.setAttribute('s',style(old,fillId(color)));else if((ymFill&&fid===ymFill)||legacy.has(rgb(fills.children[fid])))cell.setAttribute('s',style(old,0))}}
 async function unzip(buf){let a=new Uint8Array(buf),v=new DataView(buf),end=-1;for(let i=a.length-22;i>=Math.max(0,a.length-65557);i--)if(v.getUint32(i,true)===0x06054b50){end=i;break}if(end<0)throw Error('ExcelのZIP形式を読み取れません');let p=v.getUint32(end+16,true),n=v.getUint16(end+10,true),files=new Map();for(let i=0;i<n;i++){if(v.getUint32(p,true)!==0x02014b50)throw Error('ZIP構造エラー');let method=v.getUint16(p+10,true),size=v.getUint32(p+20,true),l=v.getUint16(p+28,true),ex=v.getUint16(p+30,true),co=v.getUint16(p+32,true),off=v.getUint32(p+42,true),name=dec.decode(a.slice(p+46,p+46+l)),start=off+30+v.getUint16(off+26,true)+v.getUint16(off+28,true),data=a.slice(start,start+size);if(method===8)data=new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());else if(method!==0)throw Error('未対応の圧縮形式');if(crc(data)!==v.getUint32(p+16,true))throw Error('ZIP CRC不一致');files.set(name,data);p+=46+l+ex+co}return files}
 const xn='http://schemas.openxmlformats.org/spreadsheetml/2006/main',rn='http://schemas.openxmlformats.org/officeDocument/2006/relationships';const xml=(f,k)=>{if(!f.has(k))throw Error('Excel内に '+k+' がありません');let d=new DOMParser().parseFromString(dec.decode(f.get(k)),'application/xml');if(d.querySelector('parsererror'))throw Error('XML解析エラー');return d};const elems=(d,n)=>Array.from(d.getElementsByTagNameNS(xn,n));const child=(p,n)=>Array.from(p.children).find(e=>e.localName===n);const make=(d,n)=>d.createElementNS(xn,n);const write=(f,k,d)=>f.set(k,enc.encode(new XMLSerializer().serializeToString(d)));const col=(n)=>{let s='';while(n){n--;s=String.fromCharCode(65+n%26)+s;n=Math.floor(n/26)}return s};const normal=s=>String(s).normalize('NFKC').replace(/\s/g,'');
-async function exportXlsx(){try{if(roster?.loading||roster?.stale||roster?.conflict||roster?.invalid)throw Error('最新の勤務希望でシフトを作成してください');const ticket=epoch;if(!activeMonth||!A.length)throw Error('対象月を開いてください');if(A.some(r=>r.some(v=>!v)))throw Error('未配置のセルがあります。自動作成・確認を先に行ってください');if(A.some((r,i)=>r.some((v,d)=>!allowed(i,d,v))))throw Error('勤務希望条件との不一致があります');let src=$('template').files[0];if(!src)throw Error('出力元Excelを選んでください');if(!/\.xlsx$/i.test(src.name)||src.size>12*1024*1024)throw Error('12MB以下のxlsxを選択してください');let [y,m]=activeMonth.split('-').map(Number),files=await unzip(await src.arrayBuffer()),wb=xml(files,'xl/workbook.xml'),rel=xml(files,'xl/_rels/workbook.xml.rels'),ss=xml(files,'xl/sharedStrings.xml');let strings=elems(ss,'si').map(si=>Array.from(si.children).filter(c=>c.localName==='t'||c.localName==='r').map(c=>c.localName==='t'?c.textContent:child(c,'t')?.textContent||'').join(''));let sh=elems(wb,'sheet').find(s=>normal(s.getAttribute('name'))===m+'月日勤');if(!sh)throw Error(m+'月日勤シートがありません。原本を複製した月シートを用意してください');let id=sh.getAttributeNS(rn,'id'),rr=Array.from(rel.documentElement.children).find(r=>r.getAttribute('Id')===id);if(!rr)throw Error('対象シートの参照がありません');let t=rr.getAttribute('Target'),path=t.startsWith('/')?t.slice(1):'xl/'+t,doc=xml(files,path),cells=new Map(elems(doc,'c').map(c=>[c.getAttribute('r'),c]));let val=a=>{let c=cells.get(a);if(!c)return '';let v=child(c,'v')?.textContent||'';return c.getAttribute('t')==='s'?strings[+v]:c.getAttribute('t')==='inlineStr'?child(c,'is')?.textContent:v};if(+val('AH1')!==y||+val('AI1')!==m)throw Error('Excelの対象年月が一致しません（AH1・AI1）');let names=Array.from({length:17},(_,i)=>val('A'+(i+6)));
+async function exportXlsx(){try{if(roster?.loading||(roster?.stale&&!locked(roster))||roster?.conflict||roster?.invalid)throw Error('最新の勤務希望でシフトを作成してください');const ticket=epoch;if(!activeMonth||!A.length)throw Error('対象月を開いてください');if(A.some(r=>r.some(v=>!v)))throw Error('未配置のセルがあります。自動作成・確認を先に行ってください');if(A.some((r,i)=>r.some((v,d)=>!allowed(i,d,v))))throw Error('勤務希望条件との不一致があります');let src=$('template').files[0];if(!src)throw Error('出力元Excelを選んでください');if(!/\.xlsx$/i.test(src.name)||src.size>12*1024*1024)throw Error('12MB以下のxlsxを選択してください');let [y,m]=activeMonth.split('-').map(Number),files=await unzip(await src.arrayBuffer()),wb=xml(files,'xl/workbook.xml'),rel=xml(files,'xl/_rels/workbook.xml.rels'),ss=xml(files,'xl/sharedStrings.xml');let strings=elems(ss,'si').map(si=>Array.from(si.children).filter(c=>c.localName==='t'||c.localName==='r').map(c=>c.localName==='t'?c.textContent:child(c,'t')?.textContent||'').join(''));let sh=elems(wb,'sheet').find(s=>normal(s.getAttribute('name'))===m+'月日勤');if(!sh)throw Error(m+'月日勤シートがありません。原本を複製した月シートを用意してください');let id=sh.getAttributeNS(rn,'id'),rr=Array.from(rel.documentElement.children).find(r=>r.getAttribute('Id')===id);if(!rr)throw Error('対象シートの参照がありません');let t=rr.getAttribute('Target'),path=t.startsWith('/')?t.slice(1):'xl/'+t,doc=xml(files,path),cells=new Map(elems(doc,'c').map(c=>[c.getAttribute('r'),c]));let val=a=>{let c=cells.get(a);if(!c)return '';let v=child(c,'v')?.textContent||'';return c.getAttribute('t')==='s'?strings[+v]:c.getAttribute('t')==='inlineStr'?child(c,'is')?.textContent:v};if(+val('AH1')!==y||+val('AI1')!==m)throw Error('Excelの対象年月が一致しません（AH1・AI1）');let names=Array.from({length:17},(_,i)=>val('A'+(i+6)));
 if(ticket!==epoch)return;
 const normalized=names.map(normal),appNames=S.map(s=>normal(s.name));
 if(!normal(val('A1')).includes('セントラル')||normal(val('A23'))!=='出勤人数'||normal(val('A24'))!=='休み人数')throw Error('セントラルの勤務表の様式を確認してください');
@@ -963,7 +966,7 @@ if(new Set(appNames).size!==S.length||appNames.some(n=>!n||normalized.filter(x=>
 if(map.includes(-1))throw Error('ExcelのA6〜A22に一致する氏名がありません：'+S.filter((s,i)=>map[i]<0).map(s=>s.name).join('、'));
 const untouched=names.filter((n,i)=>n&&!map.includes(i));
 for(const row of map)for(let d=0;d<31;d++){const c=cells.get(col(d+2)+(row+6));if(!c||child(c,'f'))throw Error('勤務欄に数式または欠損があります。様式を確認してください')}
-if(!confirm(activeMonth+' 日勤案（要確認 '+problems.length+'件）\n次の職員の既存の日勤欄と担当色をコピー内で置き換えます。\n'+S.map(s=>s.name).join('、')+'\n変更しない職員：'+(untouched.join('、')||'なし')+'\n担当条件を確認しましたか？'))return;
+if(!confirm(titleFor(roster)+'（要確認 '+problems.length+'件）\n次の職員の既存の日勤欄と担当色をコピー内で置き換えます。\n'+S.map(s=>s.name).join('、')+'\n変更しない職員：'+(untouched.join('、')||'なし')+'\n担当条件を確認しましたか？'))return;
 function set(a,v){let c=cells.get(a);if(!c)throw Error('対象セルが存在しません：'+a);for(let e of Array.from(c.children))if(['f','v','is'].includes(e.localName))e.remove();c.removeAttribute('t');if(v!==''){c.setAttribute('t','inlineStr');let q=make(doc,'is'),r=make(doc,'t');r.textContent=v;q.append(r);c.append(q)}}
 for(let i=0;i<S.length;i++){let row=map[i]+6;for(let d=0;d<31;d++){let v=d<N?A[i][d]:'',text=v==='休'?(W[key(i,d)]==='休'?'◎':'〇'):v==='有'?'有':v?label(v,i).replace(' ','\n').replace('～','\n'):'';set(col(d+2)+row,text)}}
 let styles=xml(files,'xl/styles.xml'),fonts=elems(styles,'fonts')[0],xfs=elems(styles,'cellXfs')[0],memo=new Map();function headerStyle(old,color){let k=old+':'+color;if(memo.has(k))return memo.get(k);let xf=xfs.children[+old].cloneNode(true),font=fonts.children[+xf.getAttribute('fontId')].cloneNode(true);let c=child(font,'color');if(!c){c=make(styles,'color');font.append(c)}for(let a of Array.from(c.attributes))c.removeAttribute(a.name);c.setAttribute('rgb',color);let fi=fonts.children.length;fonts.append(font);fonts.setAttribute('count',fonts.children.length);xf.setAttribute('fontId',fi);xf.setAttribute('applyFont','1');let si=xfs.children.length;xfs.append(xf);xfs.setAttribute('count',xfs.children.length);memo.set(k,si);return si}for(let d=0;d<N;d++){let color=publicHoliday(d)||date(d).getDay()===0?'FFC00000':date(d).getDay()===6?'FF1555A4':'FF000000';for(let r of [4,5]){let c=cells.get(col(d+2)+r);if(c)c.setAttribute('s',headerStyle(c.getAttribute('s')||0,color))}}
@@ -1067,7 +1070,7 @@ function decodeRoster(data,p){
  const bad=()=>{throw Error('保存記録の形式を確認できません。元の記録は上書きしません。')};
  const codes=['','休','有','IM','管N','AE','BE','CE','AL','BL','CL','CN','CM','YM'];
  const arr=(v,values)=>Array.isArray(v)&&v.length===n&&v.every(x=>values.includes(x));
- if(data?.version!==1||!uuid.test(data.revision||'')||data.period_id!==p.id||data.month!==month||data.shift_kind!=='day'||data.status!=='draft'||!/^([a-f0-9]{64})$/.test(data.input_hash)||!uuid.test(data.saved_by||'')||!Array.isArray(data.people)||!data.people.length||data.people.length>1000||!Array.isArray(data.duty)||data.duty.length!==n||!Array.isArray(data.skipped)||!data.skipped.every(x=>typeof x==='string'))bad();
+ if(data?.version!==1||!uuid.test(data.revision||'')||data.period_id!==p.id||data.month!==month||data.shift_kind!=='day'||!['draft','final'].includes(data.status)||!/^([a-f0-9]{64})$/.test(data.input_hash)||!uuid.test(data.saved_by||'')||!Array.isArray(data.people)||!data.people.length||data.people.length>1000||!Array.isArray(data.duty)||data.duty.length!==n||!Array.isArray(data.skipped)||!data.skipped.every(x=>typeof x==='string'))bad();
  const ids=new Set();
  for(const row of data.people){
   const c=row?.conditions;
@@ -1084,6 +1087,85 @@ function decodeRoster(data,p){
 }
 
 let roster=null;
+const locked=c=>c?.row?.roster_data?.status==='final';
+function titleFor(c){return activeMonth+(locked(c)?' 日勤勤務表（確定済み）':' 日勤案')}
+async function transition(){
+ const c=roster;
+ if(!c||!live(c)||!A.length||!c.row||c.loading||c.saving||c.dirty||c.conflict||c.invalid)return;
+ const unlock=locked(c);
+ if(!unlock&&c.stale)return;
+ c.loading=true;c.saving=true;syncRosterControls();
+ let sent=false;
+ try{
+  const latest=await rosterInput(c.p);
+  if(!live(c))return;
+  c.stale=latest.hash!==c.hash;
+  if(!unlock){
+   if(c.stale){rosterMessage(c,'希望・勤務条件が変わりました。最新の希望で再作成してください。','warn');return}
+   const previous=await previousFor(c.p);
+   if(!live(c))return;
+   if(previous.reason==='読み込み失敗'){rosterMessage(c,'前月の保存状況が確認できません。もう一度お試しください。','err');return}
+   c.previous=previous;showPrevious();review()
+  }
+  const msg=unlock?'確定を解除し、編集可能な下書きに戻しますか？'+(c.stale?'\n希望・勤務条件が変わったため、解除後は再作成が必要です。':''):
+   '要確認 '+problems.length+'件\n'+previousSummary()+'\n内容を確認し、勤務表を確定しますか？ 解除するまで変更できません。';
+  if(!confirm(activeMonth+' 日勤勤務表\n'+msg))return;
+  if(!unlock){
+   const [fresh,prev]=await Promise.all([rosterInput(c.p),previousFor(c.p)]);
+   if(!live(c))return;
+   if(fresh.hash!==c.hash){c.stale=true;rosterMessage(c,'希望・勤務条件が変わりました。最新の希望で再作成してください。','warn');return}
+   if(prev.revision!==c.previous.revision||prev.reason!==c.previous.reason){
+    c.previous=prev;showPrevious();review();rosterMessage(c,'前月の状態が変わりました。連勤の判定を再確認してください。','warn');return
+   }
+  }
+  const d=c.row.roster_data;
+  sent=true;
+  const row=await persistRoster(c,{...d,revision:crypto.randomUUID(),saved_by:userId,
+   expected_revision:d.revision,lock_action:unlock?'unlock':'finalize',status:unlock?'draft':'final'});
+  if(!live(c))return;
+  if(row.roster_data.status!==(unlock?'draft':'final')||row.roster_data.lock_action)throw Error('状態未確認');
+  c.row=row;$('planTitle').textContent=titleFor(c);$('lockHistory').replaceChildren();
+  rosterMessage(c,unlock?(c.stale?'確定を解除しました。閲覧専用です。最新の希望で再作成してください。':'確定を解除しました。修正は自動保存します。'):'確定済みです。変更するには確定を解除してください。',unlock&&c.stale?'warn':'ok')
+ }catch{
+  if(live(c)){
+   if(sent)c.conflict=true;
+   rosterMessage(c,'確定状態を確認できません。保存済みの案を開き直してください。','err')
+  }
+ }finally{if(live(c)){c.loading=false;c.saving=false;syncRosterControls()}}
+}
+$('lockPlan').onclick=transition;
+$('historyBtn').onclick=async()=>{
+ const c=roster,box=$('lockHistory');
+ if(!c||!live(c))return;
+ if(box.children.length){box.replaceChildren();return}
+ const revision=c.row?.roster_data.revision;
+ try{
+  const rows=await request('/rest/v1/day_roster_events?select=actor_id,happened_at,action,snapshot&period_id=eq.'+c.p.id+'&order=event_id.desc&limit=21');
+  if(!live(c)||revision!==c.row?.roster_data.revision)return;
+  const list=rows.slice(0,20).map((r,j)=>{
+   const entry=node('details'),actor=r.actor_id===userId?'自分':'管理者 '+r.actor_id.slice(0,8);
+   entry.append(node('summary',dateLabel(r.happened_at)+'　'+(r.action==='finalize'?'確定':'解除')+' ／ '+actor));
+   const prior=rows[j+1]?.snapshot;
+   if(r.action==='finalize'&&prior){
+    const changes=[];
+    for(const person of r.snapshot.people){
+     const old=prior.people.find(p=>p.staff_id===person.staff_id);
+     if(!old){changes.push(person.conditions.name+' 追加');continue}
+     person.shifts.forEach((v,i)=>{if(v!==old.shifts[i])changes.push(person.conditions.name+' '+(i+1)+'日 '+label(old.shifts[i],0,old.conditions.role==='part')+' → '+label(v,0,person.conditions.role==='part'))})
+    }
+    for(const p of prior.people)if(!r.snapshot.people.some(x=>x.staff_id===p.staff_id))changes.push(p.conditions.name+' 対象外');
+    const who=(data,id)=>data.people.find(x=>x.staff_id===id)?.conditions.name||'未配置';
+    r.snapshot.duty.forEach((a,i)=>jobs.forEach((job,k)=>{
+     if(a[k]!==prior.duty[i][k])changes.push((i+1)+'日 '+job.title+' '+who(prior,prior.duty[i][k])+' → '+who(r.snapshot,a[k]))
+    }));
+    entry.append(node('div','前回確定からの変更（勤務・担当） '+changes.length+'件'),...changes.map(x=>node('div',x)))
+   }else entry.append(node('div',r.action==='unlock'?'下書きに戻しました。':'初回確定'))
+   return entry
+  });
+  box.replaceChildren(node('p',list.length?'確定・解除履歴（最新20件まで）':'この月の確定履歴はありません。'),...list)
+ }catch{if(live(c))box.replaceChildren(node('p','履歴を取得できませんでした。'))}
+};
+
 window.syncRosterUI=syncRosterControls;
 const live=c=>roster===c&&c.owner===userId&&access&&$('detailMonth').value===c.p.id;
 function rosterMessage(c,msg,kind='muted'){
@@ -1095,19 +1177,24 @@ function rosterMessage(c,msg,kind='muted'){
 function syncRosterControls(){
  const c=roster;
  if(!c)return;
- const blocked=c.loading||c.saving||c.stale||c.conflict||c.invalid;
- $('makePlan').disabled=c.loading||c.saving||c.conflict||c.invalid;
+ const final=locked(c);
+ $('lockPlan').hidden=!c.row||!A.length;
+ $('lockPlan').disabled=c.loading||c.saving||c.dirty||c.conflict||c.invalid||(!final&&c.stale);
+ $('lockPlan').textContent=final?'確定を解除する':'勤務表を確定する';
+ $('historyBtn').disabled=c.loading||c.saving;
+ const blocked=final||c.loading||c.saving||c.stale||c.conflict||c.invalid;
+ $('makePlan').disabled=final||c.loading||c.saving||c.conflict||c.invalid;
  $('makePlan').textContent=c.stale?'最新の希望でシフトを再作成':'提出済みの希望でシフト作成';
  $('openRoster').disabled=c.loading||c.saving;
  $('openRoster').textContent=c.loading?'確認中…':c.row?'保存済みの案を開く':'保存状況を再確認';
  $('retryRoster').hidden=!c.dirty||c.stale||c.conflict||c.invalid;
  $('retryRoster').disabled=c.saving||c.loading;
  for(const el of $('limits').querySelectorAll('input'))el.disabled=blocked;
- for(const el of $('dutyOptions').querySelectorAll('select'))el.disabled=c.loading||c.stale||c.conflict||c.invalid;
- for(const el of $('planTable').querySelectorAll('select'))el.disabled=c.loading||c.stale||c.conflict||c.invalid;
- $('downloadPlan').disabled=c.loading||c.stale||c.conflict||c.invalid;
- $('copyExcel').disabled=c.loading||c.stale||c.conflict||c.invalid;
- $('template').disabled=c.loading||c.stale||c.conflict||c.invalid;
+ for(const el of $('dutyOptions').querySelectorAll('select'))el.disabled=final||c.loading||c.stale||c.conflict||c.invalid;
+ for(const el of $('planTable').querySelectorAll('select'))el.disabled=final||c.loading||c.stale||c.conflict||c.invalid;
+ $('downloadPlan').disabled=c.loading||(!final&&c.stale)||c.conflict||c.invalid;
+ $('copyExcel').disabled=c.loading||(!final&&c.stale)||c.conflict||c.invalid;
+ $('template').disabled=c.loading||(!final&&c.stale)||c.conflict||c.invalid;
 }
 function controlsForStaff(){
  $('limits').replaceChildren();$('dutyOptions').replaceChildren();
@@ -1120,7 +1207,7 @@ function controlsForStaff(){
    const input=node('input');input.type='number';input.min=s.minDays;input.max=N;input.required=true;
    const prop=isPart(i)?'target':'rest';input.value=s[prop];
    input.onchange=()=>{
-    if(!input.reportValidity()||roster?.saving||roster?.loading||roster?.stale||roster?.conflict||roster?.invalid){input.value=s[prop];return}
+    if(locked(roster)||!input.reportValidity()||roster?.saving||roster?.loading||roster?.stale||roster?.conflict||roster?.invalid){input.value=s[prop];return}
     if(A.length&&!confirm('日数条件を変更すると画面の案が消えます。保存済みの案は残ります。変更しますか？')){input.value=s[prop];return}
     if(roster?.dirty&&!confirm('未保存の修正があります。保存せずに条件を変更しますか？')){input.value=s[prop];return}
     if(roster)roster.dirty=false;
@@ -1160,14 +1247,15 @@ async function loadRoster(c){
  try{
   const [inputs,row,previous]=await Promise.all([rosterInput(c.p),readRoster(c.p),previousFor(c.p)]);
   if(!live(c))return;
-  c.previous=previous;
+  c.previous=previous;$('lockHistory').replaceChildren();
   if(row){
    const data=decodeRoster(row.roster_data,c.p);
    discard();S=data.staff;W=data.w;F=data.f;A=data.a;skipped=data.skipped;assignments=data.duty;
    c.row=row;c.hash=row.roster_data.input_hash;c.stale=c.hash!==inputs.hash;c.invalid=false;c.conflict=false;c.dirty=false;
    controlsForStaff();
    render(true); // Restore the exact duty allocation without re-randomizing.
-   if(c.stale)rosterMessage(c,'保存後に職員情報・希望・勤務条件が変わりました。保存済みの案は閲覧専用です。最新の希望で再作成してください。','warn');
+   if(locked(c))rosterMessage(c,'確定済みです。閲覧とExcel出力ができます。'+(c.stale?'確定後に希望・勤務条件が変わっています。':''),c.stale?'warn':'ok');
+   else if(c.stale)rosterMessage(c,'保存後に職員情報・希望・勤務条件が変わりました。保存済みの案は閲覧専用です。最新の希望で再作成してください。','warn');
    else rosterMessage(c,'保存済みの案を復元しました。修正は自動保存します。','ok');
   }else{
    c.row=null;c.invalid=false;c.conflict=false;c.dirty=false;buildLatest(c,inputs);
@@ -1195,11 +1283,11 @@ async function persistRoster(c,data){
  return row
 }
 function queueRosterSave(){
- const c=roster;if(!c||!live(c)||!A.length||c.loading||c.stale||c.conflict||c.invalid)return;
+ const c=roster;if(!c||locked(c)||!live(c)||!A.length||c.loading||c.stale||c.conflict||c.invalid)return;
  c.dirty=true;void saveRoster(c)
 }
 async function saveRoster(c){
- if(!live(c)||c.saving||c.loading||!c.dirty||!A.length||c.stale||c.conflict||c.invalid)return;
+ if(locked(c)||!live(c)||c.saving||c.loading||!c.dirty||!A.length||c.stale||c.conflict||c.invalid)return;
  c.saving=true;syncRosterControls();rosterMessage(c,'自動保存中…');
  try{
   while(live(c)&&c.dirty){
