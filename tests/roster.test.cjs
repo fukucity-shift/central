@@ -51,7 +51,7 @@ function change(p,i=20){
 }
 (async()=>{
  const p=tab();p.select(periods[0].id);await status(p,/保存済みの案はありません/);await p.make();await waitSave(p);
- assert.equal(writes.length,1);assert.equal(writes[0].method,'POST');assert.equal(saved.size,1);
+ assert.match(p.el.prevStatus.textContent,/2026-12 未保存。当月のみ判定/);assert.equal(writes.length,1);assert.equal(writes[0].method,'POST');assert.equal(saved.size,1);
  const first=saved.get(periods[0].id).roster_data;assert.equal(first.people.length,17);
  assert.equal(first.people[3].shifts[13],'休');assert.equal(first.people[6].shifts[13],'有');assert.equal(first.people[9].shifts[13],'休');assert.equal(first.people[7].shifts[13],'CL');assert.equal(first.people.filter(r=>!['休','有'].includes(r.shifts[13])).length,14);
  assert.deepEqual(p.plan(),first.people.map(r=>r.shifts));
@@ -80,6 +80,47 @@ function change(p,i=20){
  // Changed staff ordering should not change hash or shift mapping.
  staff.reverse();const p3=tab();p3.select(periods[0].id);await status(p3,/保存済みの案を復元/);assert.deepEqual(p3.plan(),p.plan());
  console.log('PASS restore despite staff order change');
+ const jan=saved.get(periods[0].id),feb=saved.get(periods[1].id);
+ const person=(r,n)=>r.roster_data.people.find(x=>x.staff_id===uid(n));
+ for(const n of [1,4,5,6]){
+  person(jan,n).shifts.fill('休').fill('AE',27);
+  person(feb,n).shifts.fill('休').fill('AE',0,1);
+ }
+ person(jan,5).shifts[30]='有';person(jan,6).shifts[30]='休';
+ jan.roster_data.people.reverse();
+ const issues=q=>q.el.issues.children.map(e=>e.textContent).join('\n');
+ const q=tab();q.select(periods[1].id);await status(q,/保存済みの案を復元/);
+ assert.match(q.el.prevStatus.textContent,/2027-01 .*17／17名/);
+ assert.match(issues(q),/架空4 1月28日～2月1日（前月4日＋当月1日） 5連勤（4連勤上限を超過/);
+ assert.match(issues(q),/架空1 1月28日～2月1日.*5連勤（3日勤務後/);
+ assert.doesNotMatch(issues(q),/架空[56] 1月/);
+ const cell=q.el.planTable.querySelectorAll('select')[q.state().S.findIndex(s=>s.id===uid(4))*28];
+ cell.value='休';cell.onchange();assert.doesNotMatch(issues(q),/架空4 1月/);await waitSave(q);
+ const director=q.el.planTable.querySelectorAll('select')[q.state().S.findIndex(s=>s.id===uid(1))*28+1];
+ director.value='AE';director.onchange();await waitSave(q);
+ assert.match(issues(q),/架空1 1月28日～2月2日.*6連勤（5連勤上限を超過/);
+ person(jan,5).shifts[30]='AE';
+ const janBefore=structuredClone(jan);
+ await q.make();await waitSave(q);
+ assert.equal(q.state().c.previous.rows.get(uid(5))[30],'AE');
+ assert.equal(person(saved.get(periods[1].id),5).shifts[0],'休');
+ assert.equal(person(saved.get(periods[1].id),4).shifts[0],'休');
+ assert.deepEqual(saved.get(periods[0].id),janBefore);
+ console.log('PASS previous month by UUID, leave breaks, 4/5 limits, manual correction and auto-generation');
+ const dec={...periods[0],id:uid(103),month_start:'2026-12-01'};
+ periods.push(dec);
+ const prior=structuredClone(jan);prior.period_id=dec.id;
+ Object.assign(prior.roster_data,{month:'2026-12',period_id:dec.id,duty:Array.from({length:31},()=>({}))});
+ prior.roster_data.people=prior.roster_data.people.filter(r=>r.staff_id!==uid(5));
+ saved.set(dec.id,prior);person(jan,4).shifts.fill('休').fill('AE',0,1);
+ const year=tab();year.select(periods[0].id);await status(year,/保存済みの案を復元/);
+ assert.match(year.el.prevStatus.textContent,/16／17名.*当月のみ判定.*架空5/);
+ assert.match(issues(year),/架空4 12月28日～1月1日.*5連勤/);
+ prior.roster_data.version=999;
+ const bad=tab();bad.select(periods[0].id);await status(bad,/保存済みの案を復元/);
+ assert.match(bad.el.prevStatus.textContent,/読み込み失敗/);
+ const beforeBad=writes.length;await bad.make();assert.equal(writes.length,beforeBad);
+ console.log('PASS year change, missing ID and unreadable previous draft');
  // Unexpected storage schema must not be overwritten.
  const old=saved.get(periods[0].id);saved.set(periods[0].id,{...old,roster_data:{version:999}});const p4=tab();p4.select(periods[0].id);await status(p4,/保存状況を確認できません/);const countBad=writes.length;await p4.make();assert.equal(writes.length,countBad);
  console.log('PASS unknown format protected from overwrite');
