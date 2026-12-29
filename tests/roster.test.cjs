@@ -20,6 +20,12 @@ async function fetchMock(url,opts){
  const u=new URL(url),path=u.pathname,params=u.searchParams,m=opts.method,data=opts.body?JSON.parse(opts.body):null;
  const reply=(json,status=200)=>({ok:status>=200&&status<300,status,text:async()=>JSON.stringify(json)});
  if(path.endsWith('/shift_periods')){
+  if(m==='POST'){
+   assert.deepEqual(data,{month_start:'2027-03-01',shift_kind:'day',is_open:true,submission_deadline:null});
+   assert.equal(opts.headers.Prefer,'return=representation');
+   if(remote.some(p=>p.month_start===data.month_start))return reply({},409);
+   remote.push({...data,id:uid(105)});return reply([remote.at(-1)])
+  }
   assert.equal(m,'PATCH');assert.equal(params.get('shift_kind'),'eq.day');
   assert.equal(params.get('submission_deadline'),'is.null');
   assert.equal(opts.headers.Prefer,'return=representation');
@@ -63,7 +69,7 @@ function tab(){
  const document={getElementById:id=>el[id],createElement:tag=>new E(tag),querySelectorAll:()=>[]};
  function Option(text,value){const x=new E('option');x.textContent=text;x.value=value;return x}
  const ctx={document,Option,console,crypto:webcrypto,TextEncoder,TextDecoder,fetch:fetchMock,AbortSignal,Blob,URL:class extends URL{static createObjectURL(blob){exportBlob=blob;return URL.createObjectURL(blob)}},localStorage:{getItem:()=>null},addEventListener:()=>{},confirm:m=>{confirmations.push(m);return dialogAccept},alert:()=>{},setTimeout,clearTimeout,periods,admin};
- ctx.window=ctx;vm.createContext(ctx);vm.runInContext(fs.readFileSync(require('path').join(__dirname,'../admin-session.js'),'utf8'),ctx);vm.runInContext(script.replace(/\}\)\(\);\s*$/,`window.test={state:()=>({c:roster,A,S,W,F,assignments,N}),select:id=>{$('detailMonth').value=id;preparePlan()},start:()=>{access='mock';userId=admin;periodRows=periods;},render,live};})();`),ctx);
+ ctx.window=ctx;vm.createContext(ctx);vm.runInContext(fs.readFileSync(require('path').join(__dirname,'../admin-session.js'),'utf8'),ctx);vm.runInContext(script.replace(/\}\)\(\);\s*$/,`window.test={state:()=>({c:roster,A,S,W,F,assignments,N}),select:id=>{$('detailMonth').value=periods.find(p=>p.id===id).month_start.slice(0,7);preparePlan()},start:()=>{access='mock';userId=admin;periodRows=periods;},render,live};})();`),ctx);
  for(const file of ['day-format.js','day-excel.js'])vm.runInContext(fs.readFileSync(require('path').join(__dirname,'..',file),'utf8'),ctx)
  ctx.test.start();
  return {ctx,el,select:id=>ctx.test.select(id),state:()=>ctx.test.state(),status:()=>el.rosterStatus.textContent,plan:()=>clone(ctx.test.state().A),jobs:()=>clone(ctx.test.state().assignments),make:()=>el.makePlan.onclick(),open:()=>el.openRoster.onclick(),retry:()=>el.retryRoster.onclick()};
@@ -75,6 +81,22 @@ function change(p,i=20){
  assert(item);item.value=item.options.find(x=>x.value!==item.value).value;item.onchange()
 }
 (async()=>{
+ assert.match(html,/<input type="month"[^>]*id="detailMonth"/);
+ const calendar=tab(),picker=calendar.el.detailMonth;
+ picker.value='2027-03';picker.onchange();
+ assert(calendar.el.planner.hidden&&calendar.el.proxyOpen.hidden);
+ assert.match(calendar.el.detailSummary.textContent,/2027-03.*受付開始前/);
+ assert.equal(calendar.el.dayToggle.textContent,'受付を開始する');
+ assert.equal(remote.length,2);
+ dialogAccept=false;await calendar.el.dayToggle.onclick();assert.equal(remote.length,2);
+ dialogAccept=true;await calendar.el.dayToggle.onclick();assert.equal(remote.length,3);
+ await status(calendar,/保存済みの案はありません/);
+ assert.equal(calendar.state().c.p.id,uid(105));
+ assert.equal(calendar.el.dayToggle.textContent,'受付を締め切る');
+ picker.value='';picker.onchange();assert(calendar.el.dayToggle.hidden&&calendar.el.planner.hidden);
+ periods.splice(periods.findIndex(x=>x.id===uid(105)),1);
+ periods.sort((a,b)=>a.id.localeCompare(b.id));remote.pop();confirmations.length=0;
+ console.log('PASS day calendar, preview only, cancel, explicit open, clear');
  const p=tab();p.select(periods[0].id);await status(p,/保存済みの案はありません/);await p.make();await waitSave(p);
  assert.match(p.el.prevStatus.textContent,/2026-12 未保存。当月のみ判定/);assert.equal(writes.length,1);assert.equal(writes[0].method,'POST');assert.equal(saved.size,1);
  const original=clone([...saved]),beforeSub=clone(sub);

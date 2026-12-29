@@ -110,7 +110,7 @@ main>header small{font-size:14px;letter-spacing:1px;color:#b4eee5}
 <div id="dashboard" class="workspace" hidden><nav class="jump" aria-label="管理メニュー">
 <a href="#reception">受付状況</a><a href="#schedule">シフト作成</a><a href="#requests">提出状況</a><a href="#members">職員・PIN設定</a>
 <button id="logout" class="secondary">ログアウト</button></nav>
-<section class="block" id="reception"><h2>受付状況</h2><div class="controls"><label for="detailMonth">対象月</label><select id="detailMonth"></select><button type="button" id="proxyOpen">希望を代理入力</button><button id="reload" class="secondary">再読み込み</button></div><p id="detailSummary" class="muted"></p>
+<section class="block" id="reception"><h2>受付状況</h2><div class="controls"><label for="detailMonth">対象月</label><input type="month" min="2000-01" max="2099-12" required id="detailMonth"><button type="button" id="proxyOpen">希望を代理入力</button><button id="reload" class="secondary">再読み込み</button></div><p id="detailSummary" class="muted"></p>
 <button id="dayToggle" type="button" class="primary" hidden>受付を締め切る</button>
 
 <details><summary>月別の受付状況</summary><table><thead><tr><th>対象月</th><th>受付</th><th>提出数</th></tr></thead><tbody id="periods"></tbody></table></details></section>
@@ -169,7 +169,7 @@ const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function say(t,ok=false){$('message').textContent=t;$('message').className=ok?'ok':'err'}
 function screen(id){for(const x of ['login','mfa','dashboard'])$(x).hidden=x!==id}
 function clearSecret(){$('qr').removeAttribute('src');$('qr').hidden=true;$('secret').textContent='';$('secretbox').hidden=true;$('code').value=''}
-function reset(){window.closeAdminWish?.();clearPlan();staffRows=[];configRows=[];periodRows=[];submissionRows=[];for(const id of ['detailMonth','detailPerson','detailStaff','detailContents','detailSummary'])$(id).replaceChildren();$('staffForm').reset();$('pinForm').reset();$('editStaff').replaceChildren(new Option('新規登録',''));access='';factor='';userId='';clearSecret();$('password').value='';$('staff').replaceChildren();$('periods').replaceChildren();$('verifyform').hidden=true;$('enrollment').hidden=true;screen('login')}
+function reset(){$('detailMonth').value='';window.closeAdminWish?.();clearPlan();staffRows=[];configRows=[];periodRows=[];submissionRows=[];for(const id of ['detailMonth','detailPerson','detailStaff','detailContents','detailSummary'])$(id).replaceChildren();$('staffForm').reset();$('pinForm').reset();$('editStaff').replaceChildren(new Option('新規登録',''));access='';factor='';userId='';clearSecret();$('password').value='';$('staff').replaceChildren();$('periods').replaceChildren();$('verifyform').hidden=true;$('enrollment').hidden=true;screen('login')}
 function qrSource(value){
  if(typeof value!=='string')return '';
  let svg=value.trim();
@@ -216,9 +216,20 @@ function wishText(code,role){
  return wishLabels[code];
 }
 function dateLabel(value){if(!value)return '—';const d=new Date(value);return Number.isNaN(+d)?'—':d.toLocaleString('ja-JP',{timeZone:'Asia/Tokyo',hour12:false})}
-function fillDetailMonths(){const sel=$('detailMonth'),prev=sel.value;sel.replaceChildren();for(const p of periodRows)sel.add(new Option(p.month_start.slice(0,7).replace('-','年')+'月',p.id));if(periodRows.some(p=>p.id===prev))sel.value=prev;fillDetailPeople()}
+function selectedMonth(){
+ const month=$('detailMonth').value;
+ return /^20[0-9]{2}-(0[1-9]|1[0-2])$/.test(month)?month:''
+}
+function selectedPeriod(){
+ const month=selectedMonth();
+ return month&&periodRows.find(p=>p.shift_kind==='day'&&p.month_start===month+'-01')||null
+}
+function fillDetailMonths(){
+ if(!selectedMonth())$('detailMonth').value=periodRows[0]?.month_start.slice(0,7)||new Date(Date.now()+9*3600000).toISOString().slice(0,7);
+ fillDetailPeople()
+}
 function showIntake(){
- const period=periodRows.find(p=>p.id===$('detailMonth').value);
+ const period=selectedPeriod();
  const toggle=$('dayToggle');
  const accepting=p=>p.is_open&&(!p.submission_deadline||Date.parse(p.submission_deadline)>Date.now());
  const state=p=>p.unknown?'要再読み込み':accepting(p)?'受付中':'締切';
@@ -226,14 +237,42 @@ function showIntake(){
  for(const row of submissionRows)if(row.submitted_at)counts.set(row.period_id,(counts.get(row.period_id)||0)+1);
  $('periods').replaceChildren();
  for(const p of periodRows)cells($('periods'),[p.month_start.slice(0,7),state(p),(counts.get(p.id)||0)+'件']);
- toggle.hidden=!period||!!period.unknown;
- if(!period){$('detailSummary').textContent='受付対象月がありません。';return}
+ const month=selectedMonth();
+ toggle.hidden=!month||!!period?.unknown;
+ $('proxyOpen').hidden=!period;
+ if(!period){
+  toggle.textContent='受付を開始する';
+  $('detailSummary').textContent=month?month+'　受付開始前 ／ 提出済み 0名':'対象月を選択してください。';
+  return
+ }
  toggle.textContent=accepting(period)?'受付を締め切る':'受付を再開する';
  $('detailSummary').textContent=period.month_start.slice(0,7)+'　'+state(period)+' ／ 表示対象 '+$('detailStaff').children.length+'名 ／ 提出済み '+(counts.get(period.id)||0)+'名（無効職員は保存記録がある場合のみ表示）';
 }
 $('dayToggle').onclick=()=>run(async()=>{
- const p=periodRows.find(row=>row.id===$('detailMonth').value);
- if(!p||p.unknown||p.shift_kind!=='day'||!uuid.test(p.id))return;
+ const p=selectedPeriod();
+ if(!p){
+  const target=selectedMonth();
+  if(!target||!confirm(target+' の日勤希望の受付を開始しますか？\n職員が希望を提出できるようになります。自動締切はありません。'))return;
+  const picker=$('detailMonth'),owner=userId;
+  picker.disabled=true;
+  try{
+   // Insert only. A concurrent automatic or manual opening must never be overwritten.
+   const body={month_start:target+'-01',shift_kind:'day',is_open:true,submission_deadline:null};
+   const rows=await request('/rest/v1/shift_periods?select=id,month_start,shift_kind,is_open,submission_deadline','POST',body,true,true);
+   if(!access||owner!==userId)return;
+   const added=rows?.[0];
+   if(rows?.length!==1||!uuid.test(added?.id)||added.month_start!==body.month_start||added.shift_kind!=='day'||added.is_open!==true)throw Error();
+   periodRows.push(added);
+   periodRows.sort((a,b)=>b.month_start.localeCompare(a.month_start));
+   fillDetailPeople();
+   say(target+' の日勤希望の受付を開始しました。',true);
+  }catch(e){
+   if(!access||owner!==userId)throw e;
+   throw Error(target+' の受付状態を確認できません。すでに登録されている可能性があります。「再読み込み」でご確認ください。')
+  }finally{picker.disabled=false}
+  return
+ }
+ if(p.unknown||p.shift_kind!=='day'||!uuid.test(p.id))return;
  const open=!p.is_open||!!(p.submission_deadline&&Date.parse(p.submission_deadline)<=Date.now());
  const month=p.month_start.slice(0,7);
  if(!confirm(month+' の日勤希望の受付を'+(open?'再開しますか？':'締め切りますか？')+'\n'+
@@ -253,7 +292,7 @@ $('dayToggle').onclick=()=>run(async()=>{
  if(periodRows.includes(p)){showIntake();say(month+' の日勤希望の受付を'+(open?'再開しました。':'締め切りました。'),true)}
 });
 function fillDetailPeople(){preparePlan();
- const month=$('detailMonth').value,person=$('detailPerson'),prev=person.value;
+ const month=selectedPeriod()?.id,person=$('detailPerson'),prev=person.value;
  person.replaceChildren(new Option('職員を選択してください',''));$('detailStaff').replaceChildren();
  const rows=submissionRows.filter(r=>r.period_id===month),eligible=new Set(configRows.map(c=>c.staff_id));
  const people=month?staffRows.filter(p=>(p.active&&eligible.has(p.id))||rows.some(r=>r.staff_id===p.id)):[];
@@ -272,7 +311,7 @@ $('prevPerson').onclick=()=>movePerson(-1);
 $('nextPerson').onclick=()=>movePerson(1);
 function renderDetail(){
  const dest=$('detailContents');dest.replaceChildren();
- const p=periodRows.find(x=>x.id===$('detailMonth').value),id=$('detailPerson').value;
+ const p=selectedPeriod(),id=$('detailPerson').value;
  if(!p||!id)return;
  const r=submissionRows.find(x=>x.period_id===p.id&&x.staff_id===id),cfg=configRows.find(x=>x.staff_id===id),st=staffRows.find(x=>x.id===id);
  function add(parent,tag,text='',cls=''){
@@ -316,7 +355,7 @@ function renderDetail(){
  }
  add(dest,'p','月全体の備考　'+(r.notes||'なし'))
 }
-$('detailMonth').onchange=fillDetailPeople;$('detailPerson').onchange=renderDetail;
+$('detailMonth').onchange=()=>{say('',true);fillDetailPeople()};$('detailPerson').onchange=renderDetail;
 
 async function run(fn,failReset=false){if(busy)return;busy=true;for(const b of document.querySelectorAll('button'))b.disabled=true;try{await fn()}catch(e){if(failReset)reset();say(e instanceof Error?e.message:'通信に失敗しました。')}finally{busy=false;for(const b of document.querySelectorAll('button'))b.disabled=false;window.syncRosterUI?.()}}
 const session=adminSession('day',BASE,KEY,token,reset,say)
@@ -976,7 +1015,7 @@ window.clearPlan=()=>{
 };
 window.preparePlan=()=>{
  clearPlan();
- const p=periodRows.find(x=>x.id===$('detailMonth').value);if(!p||!uuid.test(p.id))return;
+ const p=selectedPeriod();if(!p||!uuid.test(p.id))return;
  activeMonth=p.month_start.slice(0,7);N=new Date(...[+activeMonth.slice(0,4),+activeMonth.slice(5),0]).getDate();
  $('planner').hidden=false;$('makePlan').hidden=true;
  const c=roster={p,owner:userId,row:null,hash:null,loading:false,saving:false,dirty:false,stale:false,conflict:false,invalid:false};
@@ -1371,7 +1410,7 @@ $('historyBtn').onclick=async()=>{
 };
 
 window.syncRosterUI=syncRosterControls;
-const live=c=>roster===c&&c.owner===userId&&access&&$('detailMonth').value===c.p.id;
+const live=c=>roster===c&&c.owner===userId&&access&&selectedPeriod()?.id===c.p.id;
 function rosterMessage(c,msg,kind='muted'){
  if(!live(c))return;
  const stamp=c.row?' ／ 最終保存 '+dateLabel(c.row.updated_at)+(c.row.roster_data.saved_by===userId?'（自分）':'（別の管理者）'):'';
@@ -1519,7 +1558,7 @@ async function saveRoster(c){
 window.wishAdmin={
  kind:'day',
  context:()=>!busy&&!roster?.dirty&&!roster?.saving&&{
-  month:periodRows.find(p=>p.id===$('detailMonth').value)?.month_start.slice(0,7),
+  month:selectedPeriod()?.month_start.slice(0,7),
   people:staffRows.filter(p=>p.active&&configRows.some(c=>c.staff_id===p.id)).map(p=>({id:p.id,name:p.display_name}))
  },
  call:body=>request('/rest/v1/rpc/central_admin_wish','POST',body),
@@ -1531,7 +1570,7 @@ function guardLeave(){
  return !c?.dirty||confirm('勤務表に未保存の修正があります。保存せずに移動しますか？')
 }
 window.addEventListener('beforeunload',e=>{if(roster?.saving||roster?.dirty){e.preventDefault();e.returnValue=''}});
-$('detailMonth').addEventListener('change',e=>{if(!guardLeave()){e.stopImmediatePropagation();$('detailMonth').value=roster.p.id}},true);
+$('detailMonth').addEventListener('change',e=>{if(!guardLeave()){e.stopImmediatePropagation();$('detailMonth').value=roster.p.month_start.slice(0,7)}},true);
 for(const id of ['logout','reload'])$(id).addEventListener('click',e=>{if(!guardLeave()){e.preventDefault();e.stopImmediatePropagation()}},true);
 $('staffForm').addEventListener('submit',e=>{if(!guardLeave()){e.preventDefault();e.stopImmediatePropagation()}},true);
 $('openRoster').onclick=()=>{if(roster)void loadRoster(roster)};
