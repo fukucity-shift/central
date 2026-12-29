@@ -62,6 +62,29 @@ table{font-size:18px}
 #detailContents .closed{background:#e5e9ed;color:#53606b}
 #detailContents .open{background:#f0f7ff;color:#335678}
 @media(max-width:600px){.wishNav select{flex-basis:100%}.wishNav button{flex:1}.wishStats span{font-size:15px}}
+
+#dashboard #planner{background:transparent;padding:0;border:none}
+#dayBody{margin-top:12px;padding:14px;background:#f4f8fa;border:1px solid #d2e3e8;border-radius:10px}
+#dashboard #rosterPanel{margin:10px 0;gap:8px;display:flex;flex-wrap:wrap}
+#dashboard #rosterStatus{margin:8px 0;overflow-wrap:anywhere}
+#dashboard #rosterStatus:empty{display:none}
+#dashboard .staffWish{display:flex;align-items:center;gap:12px;flex-wrap:wrap;width:100%;margin:0;text-align:left;padding:12px 6px;border:none;border-radius:0;border-bottom:1px solid #dbe6ec;scroll-margin:85px}
+#dashboard .staffWish[aria-expanded=true]{background:#edf7f6}
+.staffWish strong{min-width:9em;overflow-wrap:anywhere}
+.staffWish strong:before{content:'▸';display:inline-block;width:1.4em;color:#116b62}
+.staffWish[aria-expanded=true] strong:before{content:'▾'}
+.staffWish small{font-size:14px;font-weight:400;color:#526775}
+.staffWish .pending{color:#894710}
+#wishViewer{padding:12px;background:#f4f8fa;border-radius:8px}
+#dashboard .copyBox>summary{padding:0}
+#dashboard #dayBody details>summary{cursor:pointer}
+@media(max-width:700px){
+ #dashboard #dayBody,#wishViewer{padding:8px}
+ #dashboard #rosterPanel button{flex:1 1 145px}
+ #dashboard .staffWish{gap:5px 10px}
+ .staffWish small{flex-basis:100%;padding-left:1.4em}
+ .wishNav select{flex-basis:100%}
+}
 </style><style>.loginOptions{margin:16px 0}.loginOptions label{display:flex;align-items:center;gap:9px;min-height:36px;margin:3px 0;font-size:16px;cursor:pointer}.loginOptions input{width:19px;height:19px;min-height:0;flex:none;margin:0;padding:0;accent-color:#126560}.loginOptions p{font-size:14px;line-height:1.6;margin:7px 0;color:#526479}
 body:has(#login:not([hidden])){background:#edf2f5;color:#183047;font:16px/1.5 system-ui,sans-serif}
 main:has(#login:not([hidden])){max-width:560px;padding:16px;margin:0 auto}
@@ -114,36 +137,44 @@ main>header small{font-size:14px;letter-spacing:1px;color:#b4eee5}
 <button id="dayToggle" type="button" class="primary" hidden>受付を締め切る</button>
 
 <details><summary>月別の受付状況</summary><table><thead><tr><th>対象月</th><th>受付</th><th>提出数</th></tr></thead><tbody id="periods"></tbody></table></details></section>
-<section class="block" id="schedule"><h2>シフト作成</h2><div id="planner">
-<div id="rosterPanel" class="row" style="border:1px solid #c7d6de;border-radius:8px;padding:12px;margin:12px 0">
- <div style="flex:1;min-width:220px"><strong>月別シフト保存</strong><p id="rosterStatus" role="status" aria-live="polite" class="muted" style="margin:4px 0">保存状況を確認中…</p></div>
- <button id="lockPlan" type="button" hidden>勤務表を確定する</button>
- <button id="historyBtn" type="button" class="secondary">確定・解除履歴</button>
- <button type="button" id="openRoster" class="secondary">保存済みの案を開く</button><button type="button" id="retryRoster" hidden>再保存</button>
-</div>
-<div id="lockHistory"></div>
-<details><summary>配置条件・月間日数</summary><p class="muted">各棟は早番・遅番各1名が原則です。スタッフ会議日は出席のため重複を認めます。余剰の社員は勤務条件が合えばC棟9時出勤、余剰のパートは休みです。連勤時は前日と違う棟を優先し、棟別回数を調整します。社員等は公休日数、パートは有給を含む勤務日数を設定します。原則3日勤務後に休みを入れ、4連勤以上を避けます。前月末の勤務は保存済みの日勤案から引き継ぎます。</p><div id="limits"></div></details>
+<section class="block" id="schedule"><h2>シフト作成</h2><p id="dayHint">上で選んだ月の提出済み希望を使います。作成・修正した勤務表は自動保存されます。</p>
+<div id="planner">
+<button id="dayView" class="primary" type="button" aria-expanded="false" aria-controls="dayBody">配置条件・日勤案を開く</button>
+<p id="rosterStatus" role="status" aria-live="polite" class="muted">保存状況を確認中…</p>
+<div id="dayBody" hidden>
+<details><summary>配置条件・月間日数</summary><p class="muted">各棟は早番・遅番各1名が原則です。スタッフ会議日は出席のため重複を認めます。余剰の社員は勤務条件が合えばC棟9時出勤、余剰のパートは休みです。連勤時は前日と違う棟を優先し、棟別回数を調整します。社員等は公休日数、パートは有給を含む勤務日数を設定します。原則3日勤務後に休みを入れ、4連勤以上を避けます。前月末の勤務は保存済みの日勤案から引き継ぎます。</p><p>施設長代理は原則9:00～18:00、施設長は原則8:00～17:00です。本人の午前・午後の出勤指定を優先し、それ以外の早出・遅番は不足時のみ補い、C棟の早出・遅番を先に確保します。</p><div id="limits"></div></details>
 <details id="dutyConfig"><summary>入浴・買物の担当条件</summary>
-<p>職員情報の保存値を反映しています。ここでの変更は今回の案だけに適用します。次回以降も使う場合は「職員登録・変更」で保存してください。</p>
+<p>職員情報の保存値を反映しています。ここでの変更は今回の案だけに適用します。次回以降も使う場合は「職員・PIN設定」で保存してください。</p>
 <div id="dutyOptions"></div></details>
 <div id="skip" class="muted"></div>
 <p id="prevStatus" role="status"></p>
-<button id="makePlan">提出済みの希望でシフト作成</button>
+
+<div id="rosterPanel" class="actions">
+<button id="makePlan" type="button">提出済みの希望でシフト作成</button>
+<button type="button" id="retryRoster" hidden>再保存</button>
+<button id="lockPlan" type="button" hidden>勤務表を確定する</button>
+<button type="button" id="openRoster" class="secondary">保存済みの案を開く</button>
+<button id="historyBtn" type="button" class="secondary">確定・解除履歴</button>
+</div>
+<div id="lockHistory"></div>
 <div id="planStatus" role="status"></div>
 <div id="draft" hidden>
 <div class="actions"><h3 id="planTitle"></h3><button id="dayPrint" hidden type="button" disabled>Excel出力</button><button id="downloadPlan" hidden class="secondary">簡易Excel出力</button></div>
-<div class="copyBox"><h3>法人のExcel勤務表に反映</h3>
-<p>対象月の「○月日勤」がある法人勤務表（.xlsx）を選択してください。氏名が一致する職員の日勤欄をコピーに反映します。原本は変更しません。ファイルはこの端末内で処理します。</p>
+<details class="copyBox"><summary>法人のExcel勤務表に反映</summary>
+<p>「○月日勤」がある法人勤務表（.xlsx）を選択してください。この端末で氏名が一致する職員の日勤欄をコピーに反映します。原本は変更しません。</p>
 <div class="actions"><input type="file" id="template" accept=".xlsx" aria-label="法人勤務表"><button id="copyExcel" class="primary">勤務表のコピーを出力</button></div>
-<p role="status" id="autoExportStatus"></p></div>
-<p class="muted">施設長代理は原則9:00～18:00、施設長は原則8:00～17:00です。本人の午前・午後の出勤指定を優先し、それ以外の早出・遅番は不足時のみ補い、C棟の早出・遅番を先に確保します。勤務を選んで修正できます。作成・勤務修正は自動保存されます。「自動保存しました」を確認してから画面を移動してください。</p>
+<p role="status" id="autoExportStatus"></p></details>
+<p class="muted">勤務欄を選んで修正できます。「自動保存しました」を確認してから画面を移動してください。</p>
 <div id="paidTotals"></div><details><summary>職員別の勤務時間</summary><p class="muted">シフト案から計算した時間です。パートは1日5時間、その他は1日8時間換算の目安です。有給は同じ時間で換算します。</p><div id="hoursTable" style="overflow:auto"></div></details><details id="warnings"><summary id="issueCount"></summary><ul id="issues"></ul></details>
 <div id="grid" tabindex="0"><table id="planTable"></table></div>
 <details><summary id="jobSummary">入浴・買物担当一覧</summary><p>入浴は遅番から選びます。①②はA棟、③はC棟を優先します。買物は優先指定の出勤者、次に遅番から選びます。同じ日の兼任はありません。</p>
 <div id="jobsView"><table><thead><tr><th>日付</th><th>入浴① 赤</th><th>入浴② 橙</th><th>入浴③ 紫</th><th>買物 黄</th></tr></thead><tbody id="jobRows"></tbody></table></div></details>
-</div></div>
+</div></div></div>
 </section>
-<section class="block" id="requests"><h2>職員別の提出状況</h2><div style="overflow-x:auto"><table><thead><tr><th>職員</th><th>提出状況</th><th>提出日時（日本時間）</th></tr></thead><tbody id="detailStaff"></tbody></table></div><label for="detailPerson">希望内容を確認する職員</label><div class="wishNav"><select id="detailPerson"></select><button class="secondary" type="button" id="prevPerson">前の職員</button><button class="secondary" type="button" id="nextPerson">次の職員</button></div><div id="detailContents" aria-live="polite"></div></section>
+<section class="block" id="requests"><h2>職員別の提出状況</h2>
+<p>職員名を押すと希望と備考を確認できます。提出日時は日本時間です。無効な職員は保存記録がある場合のみ表示します。</p>
+<div id="wishDock"><div id="wishViewer" hidden><label for="detailPerson">希望内容を確認する職員</label><div class="wishNav"><select id="detailPerson"></select><button class="secondary" type="button" id="prevPerson">前の職員</button><button class="secondary" type="button" id="nextPerson">次の職員</button></div><div id="detailContents" aria-live="polite"></div></div></div>
+<div id="detailStaff"></div></section>
 <section class="block" id="members"><h2>職員・PIN設定</h2>
 <p id="progress"></p><label for="editStaff">職員名</label><select id="editStaff"><option value="">職員を選択</option></select>
 <p id="pinInfo"></p>
@@ -174,7 +205,7 @@ const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function say(t,ok=false){$('message').textContent=t;$('message').className=ok?'ok':'err'}
 function screen(id){for(const x of ['login','mfa','dashboard'])$(x).hidden=x!==id}
 function clearSecret(){$('qr').removeAttribute('src');$('qr').hidden=true;$('secret').textContent='';$('secretbox').hidden=true;$('code').value=''}
-function reset(){$('detailMonth').value='';window.closeAdminWish?.();clearPlan();staffRows=[];configRows=[];periodRows=[];submissionRows=[];for(const id of ['detailMonth','detailPerson','detailStaff','detailContents','detailSummary'])$(id).replaceChildren();$('staffForm').reset();$('pinForm').reset();$('editStaff').replaceChildren(new Option('職員を選択',''));access='';factor='';userId='';clearSecret();$('password').value='';$('progress').textContent='';fillStaff();$('periods').replaceChildren();$('verifyform').hidden=true;$('enrollment').hidden=true;screen('login')}
+function reset(){dockViewer();wishRows=[];setDayView(false);$('detailMonth').value='';window.closeAdminWish?.();clearPlan();staffRows=[];configRows=[];periodRows=[];submissionRows=[];for(const id of ['detailMonth','detailPerson','detailStaff','detailContents','detailSummary'])$(id).replaceChildren();$('staffForm').reset();$('pinForm').reset();$('editStaff').replaceChildren(new Option('職員を選択',''));access='';factor='';userId='';clearSecret();$('password').value='';$('progress').textContent='';fillStaff();$('periods').replaceChildren();$('verifyform').hidden=true;$('enrollment').hidden=true;screen('login')}
 function qrSource(value){
  if(typeof value!=='string')return '';
  let svg=value.trim();
@@ -250,7 +281,7 @@ function showIntake(){
   return
  }
  toggle.textContent=accepting(period)?'受付を締め切る':'受付を再開する';
- $('detailSummary').textContent=period.month_start.slice(0,7)+'　'+state(period)+' ／ 表示対象 '+$('detailStaff').children.length+'名 ／ 提出済み '+(counts.get(period.id)||0)+'名（無効職員は保存記録がある場合のみ表示）';
+ $('detailSummary').textContent=period.month_start.slice(0,7)+'　'+state(period)+' ／ 表示対象 '+$('detailStaff').children.length+'名 ／ 提出済み '+(counts.get(period.id)||0)+'名';
 }
 $('dayToggle').onclick=()=>run(async()=>{
  const p=selectedPeriod();
@@ -295,14 +326,35 @@ $('dayToggle').onclick=()=>run(async()=>{
  }
  if(periodRows.includes(p)){showIntake();say(month+' の日勤希望の受付を'+(open?'再開しました。':'締め切りました。'),true)}
 });
-function fillDetailPeople(){preparePlan();
+function setDayView(open){
+ $('dayBody').hidden=!open;
+ $('dayView').setAttribute('aria-expanded',String(open));
+ $('dayView').textContent=open?'配置条件・日勤案を閉じる':'配置条件・日勤案を開く';
+}
+$('dayView').onclick=()=>setDayView($('dayBody').hidden);
+function dockViewer(){
+ $('wishViewer').hidden=true;
+ $('wishDock').append($('wishViewer'));
+}
+let wishRows=[];
+function fillDetailPeople(){
+ dockViewer();wishRows=[];preparePlan();
+ $('dayHint').textContent=selectedPeriod()?'上で選んだ月の提出済み希望を使います。作成・修正した勤務表は自動保存されます。':'受付状況で登録済みの対象月を選択してください。';
  const month=selectedPeriod()?.id,person=$('detailPerson'),prev=person.value;
  person.replaceChildren(new Option('職員を選択してください',''));$('detailStaff').replaceChildren();
  const rows=submissionRows.filter(r=>r.period_id===month),eligible=new Set(configRows.map(c=>c.staff_id));
  const people=month?staffRows.filter(p=>(p.active&&eligible.has(p.id))||rows.some(r=>r.staff_id===p.id)):[];
- for(const p of people){const row=rows.find(r=>r.staff_id===p.id),status=row?.submitted_at?'提出済み':row?'下書き・未提出':'未入力';const name=p.display_name+(p.active?'':'（無効）');cells($('detailStaff'),[name,status,dateLabel(row?.submitted_at)]);person.add(new Option(name,p.id))}
+ for(const p of people){const row=rows.find(r=>r.staff_id===p.id),status=row?.submitted_at?'提出済み':row?'下書き・未提出':'未入力';const name=p.display_name+(p.active?'':'（無効）');person.add(new Option(name,p.id));
+  const host=document.createElement('div'),btn=document.createElement('button');
+  btn.type='button';btn.className='staffWish';btn.setAttribute('aria-expanded','false');btn.setAttribute('aria-controls','wishViewer');
+  const label=document.createElement('strong'),badge=document.createElement('span');
+  label.textContent=name;badge.textContent=status;badge.className=row?.submitted_at?'ok':'pending';btn.append(label,badge);
+  if(row?.submitted_at){const time=document.createElement('small');time.textContent=dateLabel(row.submitted_at);btn.append(time)}
+  btn.onclick=()=>{person.value=person.value===p.id?'':p.id;renderDetail();btn.scrollIntoView?.({block:'nearest'})};
+  host.append(btn);$('detailStaff').append(host);wishRows.push({id:p.id,btn,host});
+ }
  showIntake();
- if(people.some(p=>p.id===prev))person.value=prev;else if(people.length===1)person.value=people[0].id;renderDetail();
+ if(people.some(p=>p.id===prev))person.value=prev;else person.value='';renderDetail();
 }
 const holidayData={"2026-01":[1,12],"2026-02":[11,23],"2026-03":[20],"2026-04":[29],"2026-05":[3,4,5,6],"2026-07":[20],"2026-08":[11],"2026-09":[21,22,23],"2026-10":[12],"2026-11":[3,23],"2027-01":[1,11],"2027-02":[11,23],"2027-03":[21,22],"2027-04":[29],"2027-05":[3,4,5],"2027-07":[19],"2027-08":[11],"2027-09":[20,23],"2027-10":[11],"2027-11":[3,23]};
 function movePerson(step){
@@ -316,7 +368,13 @@ $('nextPerson').onclick=()=>movePerson(1);
 function renderDetail(){
  const dest=$('detailContents');dest.replaceChildren();
  const p=selectedPeriod(),id=$('detailPerson').value;
- if(!p||!id)return;
+ const current=wishRows.find(item=>item.id===id);
+ for(const item of wishRows)item.btn.setAttribute('aria-expanded',String(item===current));
+ if(!p||!current){dockViewer();return}
+ const viewer=$('wishViewer'),focused=document.activeElement;
+ if(viewer.parentNode!==current.host)current.host.append(viewer);
+ viewer.hidden=false;
+ if(focused&&viewer.contains(focused)){focused.focus({preventScroll:true});current.btn.scrollIntoView({block:'start'})}
  const r=submissionRows.find(x=>x.period_id===p.id&&x.staff_id===id),cfg=configRows.find(x=>x.staff_id===id),st=staffRows.find(x=>x.id===id);
  function add(parent,tag,text='',cls=''){
   const el=document.createElement(tag);el.textContent=text;el.className=cls;parent.append(el);return el
