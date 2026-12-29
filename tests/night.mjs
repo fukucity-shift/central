@@ -38,6 +38,15 @@ await ctx.testing.connect(entry)
 assert.equal(el.staff.children.length,2)
 el.staff.value=id;el.pin.value='0123';await el.loginForm.onsubmit({preventDefault(){}})
 assert.deepEqual(el.choices.children.map(b=>b.textContent),['早番','遅番','両方可','有給'])
+for(const file of ['../index.html','../night/index.html']){
+ const html=fs.readFileSync(new URL(file,import.meta.url),'utf8')
+ new vm.Script(html.split('<script>')[1].split('</script>')[0])
+ for(const [code,color] of [['E','#dff4ef'],['L','#fff0d6']]){
+  assert(html.includes(`.choices button[data-value="${code}"],.cal button[data-value="${code}"]{background:${color}`))
+ }
+ assert(html.includes("b.dataset.value=v;b.setAttribute('aria-pressed'"))
+}
+assert.deepEqual(el.choices.children.slice(0,2).map(b=>b.dataset.value),['E','L'])
 assert(el.choices.children.every(b=>!b.children.length))
 for(let k=0;k<4;k++){
  el.choices.children[k].onclick()
@@ -45,6 +54,12 @@ for(let k=0;k<4;k++){
  assert.equal(buttons.length,29);buttons[k].onclick()
 }
 assert.deepEqual(el.cal.children.filter(x=>x.tag==='button').slice(0,2).map(b=>b.children[1].textContent),['早番','遅番'])
+assert.deepEqual(el.cal.children.filter(b=>b.tag==='button').slice(0,4).map(b=>b.dataset.value),['E','L','Y','有'])
+el.choices.children[0].onclick()
+for(const value of ['','E']){
+ el.cal.children.filter(b=>b.tag==='button')[0].onclick()
+ assert.equal(el.cal.children.filter(b=>b.tag==='button')[0].dataset.value,value)
+}
 await el.submit.onclick();assert.equal(el.status.textContent,'提出済み')
 await el.logout.onclick();assert(el.app.hidden)
 let set=0,opened=false
