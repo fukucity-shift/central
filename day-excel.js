@@ -18,6 +18,32 @@ globalThis.buildDayWorkbook=function(data,settings,helpers){
  put('[Content_Types].xml','<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/>'+['workbook','styles','worksheets/sheet1'].map((p,i)=>'<Override PartName="/xl/'+p+'.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.'+['sheet.main','styles','worksheet'][i]+'+xml"/>').join('')+'</Types>')
  put('xl/styles.xml',fmt.style);put('xl/theme/theme1.xml',fmt.theme)
  put('xl/workbook.xml','<workbook xmlns="'+main+'" xmlns:r="'+rel+'"><sheets><sheet name="'+name+'" sheetId="1" r:id="rId1"/></sheets><definedNames><definedName name="_xlnm.Print_Area" localSheetId="0">'+name+'!$A$1:$AF$'+staffEnd+'</definedName></definedNames><calcPr calcMode="auto" fullCalcOnLoad="1"/></workbook>')
+ // Keep the five template lists on this sheet, outside the print area.
+ const leave=['◎','〇','有']
+ const buildings=times=>['A','B','C'].flatMap(b=>times.map(t=>b+'棟\n'+t))
+ const regular=buildings(['7:30\n16:30','9:00\n18:00','10:00\n19:00'])
+ const lists={
+  AP:[...buildings(['7:30\n13:00','13:30\n19:00']),...leave],
+  AQ:['8:00\n17:00',...leave],
+  AR:[...regular,...leave],
+  AT:['神宮\n7：30\n16：30','アイランド\n8:00\n17:00','アイランド\n9:00\n18:00','アイランド\n10：00\n19：00',...regular,...leave],
+  AU:['アイランド\n9：00\n18：00','セントラル\n13：30\n18：00',...leave]
+ }
+ const areas=Object.fromEntries(Object.keys(lists).map(key=>[key,[]]))
+ function listCells(r){
+  let out=''
+  for(const [key,list] of Object.entries(lists)){
+   const value=list[r-3]
+   if(value!=null)out+='<c r="'+key+r+'" t="inlineStr"><is><t xml:space="preserve">'+xml(value)+'</t></is></c>'
+  }
+  return out
+ }
+ function validations(){
+  const used=Object.keys(lists).filter(k=>areas[k].length)
+  return '<dataValidations count="'+used.length+'">'+used.map(k=>
+   '<dataValidation type="list" allowBlank="1" showErrorMessage="1" sqref="'+areas[k].join(' ')+'"><formula1>$'+k+'$3:$'+k+'$'+(lists[k].length+2)+'</formula1></dataValidation>'
+  ).join('')+'</dataValidations>'
+ }
  let rows=''
  function addRow(r,ref,values,mods={}){
   const [height,base]=fmt.rows[ref-1]
@@ -31,7 +57,7 @@ globalThis.buildDayWorkbook=function(data,settings,helpers){
    else if(typeof c==='number')rows+=tag+'><v>'+c+'</v></c>'
    else rows+=tag+' t="inlineStr"><is><t xml:space="preserve">'+xml(c)+'</t></is></c>'
   }
-  rows+='</row>'
+  rows+=listCells(r)+'</row>'
  }
  const head=Array(35).fill('')
  head[0]='共同生活援助事業所セントラル　シフト表　令和'+(year-2018)+'年'+m+'月分'+(final?' 【確定版】':'')
@@ -51,6 +77,10 @@ globalThis.buildDayWorkbook=function(data,settings,helpers){
  const formula=(f,v)=>({f,v})
  for(const [i,p] of people.entries()){
   const r=i+6,range='B'+r+':AF'+r,part=p.conditions.role==='part',h=part?5:8,mods={}
+  const role=p.conditions.role
+  const key=part?'AP':role==='island'?'AU':['director','service'].includes(role)?'AQ':
+   role==='employee'&&helpers.extendedIds?.has(p.staff_id)?'AT':'AR'
+  areas[key].push('B'+r+':'+col(n)+r)
   const row=[p.conditions.name]
   for(let d=0;d<31;d++){
    if(d>=n){row.push('');continue}
@@ -80,9 +110,22 @@ globalThis.buildDayWorkbook=function(data,settings,helpers){
   rests.push(formula('SUMPRODUCT('+[...checks,rest].join(',')+')',codes.filter(x=>['休','有'].includes(x)).length))
  }
  addRow(staffEnd+1,23,totals);addRow(staffEnd+2,24,rests)
- const cols=[[1,1,17.75],[2,32,12.5],[33,38,18.625]].map(([a,b,w])=>'<col min="'+a+'" max="'+b+'" width="'+w+'" customWidth="1"/>').join('')
+ const lastRow=Math.max(staffEnd+2,18)
+ for(let r=staffEnd+3;r<=lastRow;r++)rows+='<row r="'+r+'">'+listCells(r)+'</row>'
+ const cols=[[1,1,17.75],[2,32,12.5],[33,38,18.625]].map(([a,b,w])=>'<col min="'+a+'" max="'+b+'" width="'+w+'" customWidth="1"/>').join('')+'<col min="42" max="47" width="20" customWidth="1" hidden="1"/>'
  const cond=(area,style,f)=>'<conditionalFormatting sqref="'+area+'"><cfRule type="expression" dxfId="'+style+'" priority="'+(style+1)+'"><formula>'+xml(f)+'</formula></cfRule></conditionalFormatting>'
  const check=cond('B6:AF'+staffEnd,1,'OR(B6="○",B6="〇",B6="◯",B6="◎",B6="有")')+cond('B'+(staffEnd+1)+':AF'+(staffEnd+1),0,'AND(B$4<>"",B'+(staffEnd+1)+'<=6)')
- put('xl/worksheets/sheet1.xml','<worksheet xmlns="'+main+'"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:AL'+(staffEnd+2)+'"/><sheetViews><sheetView workbookViewId="0" zoomScale="40"/></sheetViews><sheetFormatPr defaultColWidth="9" defaultRowHeight="18.75"/><cols>'+cols+'</cols><sheetData>'+rows+'</sheetData><mergeCells count="'+fmt.merges.length+'">'+fmt.merges.map(ref=>'<mergeCell ref="'+ref+'"/>').join('')+'</mergeCells>'+check+'<printOptions horizontalCentered="1"/><pageMargins left="0.15748" right="0.15748" top="0.19685" bottom="0.19685" header="0.07874" footer="0.07874"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="1"/></worksheet>')
+ put('xl/worksheets/sheet1.xml','<worksheet xmlns="'+main+'"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:AU'+lastRow+'"/><sheetViews><sheetView workbookViewId="0" zoomScale="40"/></sheetViews><sheetFormatPr defaultColWidth="9" defaultRowHeight="18.75"/><cols>'+cols+'</cols><sheetData>'+rows+'</sheetData><mergeCells count="'+fmt.merges.length+'">'+fmt.merges.map(ref=>'<mergeCell ref="'+ref+'"/>').join('')+'</mergeCells>'+check+validations()+'<printOptions horizontalCentered="1"/><pageMargins left="0.15748" right="0.15748" top="0.19685" bottom="0.19685" header="0.07874" footer="0.07874"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="1"/></worksheet>')
  return {blob:zip(files),filename:'日勤勤務表_'+year+'年'+m+'月'+(final?'_確定版':'')+'.xlsx'}
+}
+// Identify the template's multi-site employee by stable ID, even if rows move.
+// Keep names and raw staff IDs out of the public template.
+globalThis.dayExtendedIds=async function(people){
+ const ids=new Set()
+ await Promise.all(people.filter(p=>p.conditions.role==='employee').map(async p=>{
+  const material=new TextEncoder().encode('day-list:'+p.staff_id)
+  const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',material)),x=>x.toString(16).padStart(2,'0')).join('')
+  if(hash==='13a53b70aa9b1b4b518c0f89110aa6639f4a44b06ac583638cd1dd089d490acd')ids.add(p.staff_id)
+ }))
+ return ids
 }

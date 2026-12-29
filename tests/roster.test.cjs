@@ -95,6 +95,9 @@ function change(p,i=20){
  const other=tab();other.select(periods[0].id);await status(other,/保存済みの案を復元/);
  await p.el.dayPrint.onclick();assert.equal(downloaded,'日勤勤務表_2027年1月.xlsx',p.status())
  assert.doesNotMatch(await exportBlob.text(),/仮案|【】/)
+ assert.match(await exportBlob.text(),/<dataValidations count="4">/)
+ assert.match(await exportBlob.text(),/sqref="B6:AF6 B8:AF8"/)
+ assert.match(await exportBlob.text(),/hidden="1"/)
  assert.equal((await exportBlob.text()).includes('【確定版】'),false)
  const lock=()=>p.el.lockPlan.onclick(),savedPlan=p.plan(),n=writes.length;
  dialogAccept=false;await lock();assert.equal(writes.length,n);assert.match(confirmations.at(-1),/要確認 [0-9]+件/);dialogAccept=true;
@@ -103,6 +106,9 @@ function change(p,i=20){
  assert(!p.el.copyExcel.disabled&&!p.el.downloadPlan.disabled);
  await p.el.dayPrint.onclick();assert.equal(downloaded,'日勤勤務表_2027年1月_確定版.xlsx',p.status())
  assert.doesNotMatch(await exportBlob.text(),/仮案|【】/)
+ assert.match(await exportBlob.text(),/<dataValidations count="4">/)
+ assert.match(await exportBlob.text(),/sqref="B6:AF6 B8:AF8"/)
+ assert.match(await exportBlob.text(),/hidden="1"/)
  assert.equal((await exportBlob.text()).includes('【確定版】'),true)
  p.el.downloadPlan.onclick();assert.match(downloaded,/確定_2027-01/);
  await p.make();assert.equal(writes.length,n+1);
