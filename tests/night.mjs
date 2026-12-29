@@ -30,7 +30,7 @@ function page(name,fetch){
  const h=fs.readFileSync(new URL('../night/'+name+'.html',import.meta.url),'utf8')
  const el=Object.fromEntries([...h.matchAll(/id="([^"]+)"/g)].map(m=>[m[1],new E('div')]))
  const ctx={Blob,TextEncoder,TextDecoder,document:{getElementById:k=>el[k],createElement:t=>new E(t),querySelectorAll:()=>[]},fetch,location:{hash:'',href:origin+'/central/night/admin.html'},localStorage:{getItem(){},setItem(){}},sessionStorage:{getItem(){},setItem(){}},Option:function(t,v){this.value=v},confirm:()=>true,URLSearchParams,URL,AbortSignal,addEventListener(){}}
- ctx.window=ctx;vm.createContext(ctx);vm.runInContext(h.split('<script>')[1].split('</script>')[0]+';window.testing='+ (name==='index'?'{connect}':'{load}'),ctx)
+ ctx.window=ctx;vm.createContext(ctx);if(name==='admin')vm.runInContext(fs.readFileSync(new URL('../admin-session.js',import.meta.url),'utf8'),ctx);vm.runInContext(h.split('<script>')[1].split('</script>')[0]+';window.testing='+ (name==='index'?'{connect}':'{load}'),ctx)
  return {el,ctx}
 }
 const {ctx,el}=page('index',(url,o)=>api(new Request(url,{...o,headers:{...o.headers,origin}})))

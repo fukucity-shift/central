@@ -1,5 +1,5 @@
 <!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src https://onjghqboxbceaktuiryr.supabase.co; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline' 'self'; connect-src https://onjghqboxbceaktuiryr.supabase.co; base-uri 'none'; form-action 'none'">
 <title>セントラル｜夜勤管理</title>
 <style>
 *{box-sizing:border-box}body{background:#eff4f7;font:16px/1.6 system-ui,sans-serif;color:#173047;margin:0}main{max-width:800px;margin:auto;padding:16px}
@@ -10,12 +10,33 @@ button{cursor:pointer;font-weight:600;margin:6px 0}input,select,label{display:bl
 .primary{background:#11675e;color:white;border:none}button:disabled{opacity:.5}#feedback{position:sticky;top:0;z-index:2;background:#e3f5ef;padding:10px;border-radius:10px;color:#175640}#feedback.err{color:#8d2020;background:#ffe9eb}#feedback:empty{display:none}
 summary{cursor:pointer;padding:12px 0}details{border-top:1px solid #dbe6ec}details p{white-space:pre-wrap;overflow-wrap:anywhere}
 #status{background:#eef5fa;padding:12px;border-radius:9px}#logout{float:right}#invite{font-size:14px} [hidden]{display:none!important}
-#overview{white-space:pre-line;overflow-wrap:anywhere;background:#eff6fa;padding:12px}#planNote{font-weight:bold;color:#894109}.planGrid{overflow:auto;max-height:54vh}table{border-spacing:0;width:100%;white-space:nowrap;font-size:14px}th,td{padding:6px;border-bottom:1px solid #d1dce0;text-align:center}th,td:first-child{position:sticky;background:#e6f0f5}th{top:0;z-index:1}td:first-child,th:first-child{left:0}th:first-child{z-index:2}.planGrid select{min-width:130px;font-size:14px;padding:8px}.unfilled{background:#ffe1d5}button:disabled{cursor:default;opacity:.54}</style></head><body><main>
-<header><small>セントラル　／　管理者専用</small><h1>夜勤の希望受付</h1></header>
+#overview{white-space:pre-line;overflow-wrap:anywhere;background:#eff6fa;padding:12px}#planNote{font-weight:bold;color:#894109}.planGrid{overflow:auto;max-height:54vh}table{border-spacing:0;width:100%;white-space:nowrap;font-size:14px}th,td{padding:6px;border-bottom:1px solid #d1dce0;text-align:center}th,td:first-child{position:sticky;background:#e6f0f5}th{top:0;z-index:1}td:first-child,th:first-child{left:0}th:first-child{z-index:2}.planGrid select{min-width:130px;font-size:14px;padding:8px}.unfilled{background:#ffe1d5}button:disabled{cursor:default;opacity:.54}</style><style>.loginOptions{margin:16px 0}.loginOptions label{display:flex;align-items:center;gap:9px;min-height:36px;margin:3px 0;font-size:16px;cursor:pointer}.loginOptions input{width:19px;height:19px;min-height:0;flex:none;margin:0;padding:0;accent-color:#126560}.loginOptions p{font-size:14px;line-height:1.6;margin:7px 0;color:#526479}
+body:has(#login:not([hidden])){background:#edf2f5;color:#183047;font:16px/1.5 system-ui,sans-serif}
+main:has(#login:not([hidden])){max-width:560px;padding:16px;margin:0 auto}
+main>header{background:#173c55;color:white;border-radius:14px;margin:0 0 14px;padding:20px;line-height:1.5}
+main>header h1{font-size:23px;margin:4px 0 0}
+main>header small{font-size:14px;letter-spacing:1px;color:#b4eee5}
+#login{background:white;padding:20px;border:1px solid #d6e0e6;border-radius:14px}
+#login h2{font-size:20px;margin:0 0 4px}
+#login .intro{font-size:14px;color:#526479;margin:0 0 16px;line-height:1.6}
+#login form>label{margin:12px 0 6px}
+#login form>input{padding:11px;border:1px solid #aabac6;border-radius:8px;color:#183047;display:block;width:100%}
+#login button{width:100%;border:none;background:#136762;color:white;padding:12px;min-height:46px;margin:0;border-radius:8px}
+#login .loginOptions label{min-height:40px}
+#login .loginOptions input{display:inline-block;appearance:auto}
+#login .loginOptions p{margin:8px 0;color:#526479}
+#login input:focus-visible,#login button:focus-visible{outline:3px solid #198c9b;outline-offset:2px}
+#message:empty{display:none}
+</style></head><body><main>
+<header><small>セントラル　／　管理者専用</small><h1>夜勤シフト管理</h1></header>
 <p id="feedback" role="status"></p>
-<section id="login"><h2>管理者ログイン</h2><p>日勤と同じ管理者アカウントを使用します。</p>
+<section id="login"><h2>管理者ログイン</h2><p class="intro">日勤・夜勤共通の管理者アカウントを使用します。</p>
 <form id="auth"><label for="email">メールアドレス</label><input type="email" required id="email" autocomplete="username">
-<label for="pw">パスワード</label><input type="password" required id="pw" autocomplete="current-password"><button class="primary">ログイン</button></form></section>
+<label for="pw">パスワード</label><input type="password" required id="pw" autocomplete="current-password"><div class="loginOptions">
+<label><input type="checkbox" id="rememberEmail" autocomplete="off">メールアドレスを記憶する</label>
+<label><input type="checkbox" id="keepLogin" autocomplete="off">ログイン状態を保持する</label>
+<p>自分専用の端末でのみ選択してください。ログアウトすると両方の記憶を解除します。</p>
+</div><button class="primary">ログイン</button></form></section>
 <div id="panel" hidden><section><button id="logout">ログアウト</button><h2>受付状況</h2>
 <label for="month">対象月</label><input type="month" min="2000-01" max="2099-12" id="month">
 <p id="status"></p><button id="toggle" class="primary">受付開始</button> <button id="refresh">再読み込み</button><p id="opened"></p>
@@ -50,7 +71,7 @@ summary{cursor:pointer;padding:12px 0}details{border-top:1px solid #dbe6ec}detai
 <section><h2>職員用の案内リンク</h2><p>PINを設定した職員にのみ共有してください。夜勤用の氏名一覧が表示されます。</p>
 <button id="get">案内リンクを表示</button><div id="linkBox" hidden><input aria-label="夜勤職員用リンク" id="invite" readonly><button id="copy">コピー</button> <button id="hide">非表示</button></div></section>
 <section><h2>職員別の提出状況</h2><p>提出済みの職員名を押すと希望と備考を確認できます。空欄は出勤不可です。</p><div id="list"></div></section>
-</div></main><script>
+</div></main><script src="../admin-session.js?v=cf3c4b93ab1b" integrity="sha384-zzxLk6sbkEIX3F9pPQEpVm0QwSd8cYYdH3Ywb6PdK1RQ9KiFCW8qnE6SmYZrkskH"></script><script>
 const BASE='https://onjghqboxbceaktuiryr.supabase.co', KEY="sb_publishable_s_LAc-A_8D912CpwdwCTgg_Y04-GsUB";
 const $=id=>document.getElementById(id);
 let jwt='',state=null,busy=false
@@ -69,11 +90,12 @@ async function task(fn){
 }
 async function request(path,body){
  const headers={'Content-Type':'application/json',apikey:KEY}
+ if(jwt&&!path.startsWith('/auth/v1/logout'))await session.renew()
  if(jwt)headers.Authorization='Bearer '+jwt
  let r
  try{r=await fetch(BASE+path,{method:'POST',headers,body:JSON.stringify(body),cache:'no-store',signal:AbortSignal.timeout(20000)})}catch{throw Error('応答を確認できません。再読み込みで保存状態を確認してください。')}
  if(!r.ok){
-  if(r.status===401||r.status===403)clear()
+  if(r.status===401||r.status===403){session.end();clear()}
   throw Error(path.includes('/token?')?'ログインできません。入力情報を確認してください。':'処理に失敗しました。権限・ログイン状態と保存状況を確認してください。')
  }
  return r.status===204?{}:r.json()
@@ -114,15 +136,17 @@ async function load(msg='最新の状況を表示しました。'){
  const s=await call('view',{month});draw(month,s);say(msg)
 }
 $('month').value=new Date(Date.now()+9*3600000).toISOString().slice(0,7)
+const session=adminSession('night',BASE,KEY,r=>{jwt=r.access_token},clear,say)
+async function openAdmin(){await load();$('login').hidden=true;$('panel').hidden=false}
 $('auth').onsubmit=e=>{e.preventDefault();task(async()=>{
- const password=$('pw').value;$('pw').value=''
+ const email=$('email').value.trim(),password=$('pw').value;$('pw').value=''
  try{
-  const r=await request('/auth/v1/token?grant_type=password',{email:$('email').value.trim(),password})
+  const r=await request('/auth/v1/token?grant_type=password',{email,password})
   jwt=r.access_token;if(!jwt)throw Error('ログインできません。')
-  await load();$('login').hidden=true;$('panel').hidden=false
+  await openAdmin();session.save(r,email)
  }catch(e){clear();throw e}
 })}
-$('logout').onclick=()=>leavePlan()&&task(async()=>{try{await request('/auth/v1/logout?scope=local',{})}finally{clear();say('ログアウトしました。')}})
+$('logout').onclick=()=>leavePlan()&&task(async()=>{session.forget();try{await request('/auth/v1/logout?scope=local',{})}finally{clear();say('ログアウトしました。')}})
 $('month').onchange=()=>task(async()=>{const old=state?.m;if(!leavePlan()){$('month').value=old;say('対象月は変更していません。');return}try{await load()}catch(e){if(old)$('month').value=old;throw e}})
 $('refresh').onclick=()=>leavePlan()&&task(()=>load())
 $('toggle').onclick=()=>leavePlan()&&task(async()=>{
@@ -147,7 +171,7 @@ $('get').onclick=()=>task(async()=>{
 })
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('invite').value);say('案内リンクをコピーしました。')}catch{$('invite').select();say('選択されたリンクをコピーしてください。')}}
 $('hide').onclick=hide
-window.addEventListener('pagehide',clear)
+
 const shifts=['早番','遅番']
 // d is the zero-based start day. Slots are A early/late, B early/late, C early/late.
 function shiftHours(month,d,k){
@@ -444,4 +468,5 @@ $('excelPlan').onclick=()=>task(async()=>{
  say('Excelを出力しました。印刷時は「ブック全体」を選択してください。')
 })
 window.addEventListener('beforeunload',e=>{if(planDirty()){e.preventDefault();e.returnValue=''}})
+session.restore(task,openAdmin)
 </script></body></html>

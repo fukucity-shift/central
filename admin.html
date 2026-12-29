@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; connect-src https://onjghqboxbceaktuiryr.supabase.co; base-uri 'none'; form-action 'none'"><title>セントラル 管理者用</title>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline' 'self'; img-src data:; connect-src https://onjghqboxbceaktuiryr.supabase.co; base-uri 'none'; form-action 'none'"><title>セントラル｜日勤管理</title>
 <style>*{box-sizing:border-box}body{background:#edf2f5;color:#183047;margin:0;font:16px system-ui,sans-serif}main{max-width:850px;margin:auto;padding:16px}header,section{border-radius:12px;padding:20px;margin-bottom:14px}header{color:white;background:#173c55}header h1{font-size:23px;margin:0 0 6px}section{background:white;border:1px solid #d6e0e6}h2{font-size:19px;margin:0 0 12px}label{display:block;margin:12px 0 6px;font-weight:600}input,button,select{font:inherit;padding:12px;border-radius:7px;border:1px solid #aabac6}input,select{width:100%;background:white;color:#183047}button{cursor:pointer;background:#176c80;color:white;border-color:#176c80;font-weight:600;margin-top:12px;min-height:44px}button.secondary{background:white;color:#183047;border-color:#aabac6}button:disabled{opacity:.5;cursor:default}p{line-height:1.6}small,.muted{color:#526672}.warn{color:#8b4a11;background:#fff4dd;padding:12px;border-radius:7px}.err{color:#a22222}.ok{color:#146340}.row{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}img{width:200px;max-width:100%;height:200px;object-fit:contain}table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:9px;text-align:left;border-bottom:1px solid #d6e0e6;vertical-align:top;overflow-wrap:anywhere}th{background:#edf2f5}details{margin:10px 0}code{overflow-wrap:anywhere;user-select:all} [hidden]{display:none!important}#planner{background:#f2f8fa;padding:16px;border:1px solid #d2e3e8;border-radius:10px}summary{cursor:pointer;font-weight:600;padding:8px 0}#limits label{display:flex;align-items:center;gap:8px;justify-content:space-between}#limits input{width:85px}#grid,#issues{overflow:auto;max-height:55vh}#issues{max-height:170px}#warnings{color:#914313}#grid th{position:sticky;top:0;background:#183e54;color:white;z-index:1;white-space:nowrap}#grid tr>:first-child{position:sticky;left:0;background:#e2edf1;color:#183e54;z-index:2;min-width:108px;max-width:150px}#grid th:first-child{z-index:3}#grid td{padding:4px;background:white;vertical-align:middle}#grid select{width:162px;padding:8px;font-size:13px}#grid .rest{background:#eff1f5}#grid .early{background:#dff4ef}#grid .late{background:#fff0d6}#grid .holiday{background:#8b4053}#skip,#planStatus{margin-top:8px;overflow-wrap:anywhere}#draft[hidden]{display:none}
 body{font-size:18px;line-height:1.5}
 main:has(#dashboard:not([hidden])){max-width:none;padding:12px}
@@ -62,9 +62,30 @@ table{font-size:18px}
 #detailContents .closed{background:#e5e9ed;color:#53606b}
 #detailContents .open{background:#f0f7ff;color:#335678}
 @media(max-width:600px){.wishNav select{flex-basis:100%}.wishNav button{flex:1}.wishStats span{font-size:15px}}
+</style><style>.loginOptions{margin:16px 0}.loginOptions label{display:flex;align-items:center;gap:9px;min-height:36px;margin:3px 0;font-size:16px;cursor:pointer}.loginOptions input{width:19px;height:19px;min-height:0;flex:none;margin:0;padding:0;accent-color:#126560}.loginOptions p{font-size:14px;line-height:1.6;margin:7px 0;color:#526479}
+body:has(#login:not([hidden])){background:#edf2f5;color:#183047;font:16px/1.5 system-ui,sans-serif}
+main:has(#login:not([hidden])){max-width:560px;padding:16px;margin:0 auto}
+main>header{background:#173c55;color:white;border-radius:14px;margin:0 0 14px;padding:20px;line-height:1.5}
+main>header h1{font-size:23px;margin:4px 0 0}
+main>header small{font-size:14px;letter-spacing:1px;color:#b4eee5}
+#login{background:white;padding:20px;border:1px solid #d6e0e6;border-radius:14px}
+#login h2{font-size:20px;margin:0 0 4px}
+#login .intro{font-size:14px;color:#526479;margin:0 0 16px;line-height:1.6}
+#login form>label{margin:12px 0 6px}
+#login form>input{padding:11px;border:1px solid #aabac6;border-radius:8px;color:#183047;display:block;width:100%}
+#login button{width:100%;border:none;background:#136762;color:white;padding:12px;min-height:46px;margin:0;border-radius:8px}
+#login .loginOptions label{min-height:40px}
+#login .loginOptions input{display:inline-block;appearance:auto}
+#login .loginOptions p{margin:8px 0;color:#526479}
+#login input:focus-visible,#login button:focus-visible{outline:3px solid #198c9b;outline-offset:2px}
+#message:empty{display:none}
 </style></head>
-<body><main><header><h1>セントラル 管理者用</h1>日勤・管理者用 v28</header><p id="message" role="status"></p>
-<section id="login"><h2>管理者ログイン</h2><form id="loginform"><label for="email">メールアドレス</label><input id="email" type="email" required autocomplete="username"><label for="password">パスワード</label><input id="password" type="password" required autocomplete="current-password"><button>ログイン</button></form><p class="muted">ログインに成功すると、このブラウザにメールアドレスだけを記憶します。<br>Supabase本体のログインとは別の管理者アカウントです。</p></section>
+<body><main><header><small>セントラル　／　管理者専用</small><h1>日勤シフト管理</h1></header><p id="message" role="status"></p>
+<section id="login"><h2>管理者ログイン</h2><p class="intro">日勤・夜勤共通の管理者アカウントを使用します。</p><form id="loginform"><label for="email">メールアドレス</label><input id="email" type="email" required autocomplete="username"><label for="password">パスワード</label><input id="password" type="password" required autocomplete="current-password"><div class="loginOptions">
+<label><input type="checkbox" id="rememberEmail" autocomplete="off">メールアドレスを記憶する</label>
+<label><input type="checkbox" id="keepLogin" autocomplete="off">ログイン状態を保持する</label>
+<p>自分専用の端末でのみ選択してください。ログアウトすると両方の記憶を解除します。</p>
+</div><button>ログイン</button></form></section>
 <section id="mfa" hidden><h2>二段階認証</h2><div id="enrollment" hidden><p class="warn">認証アプリを開き、QRコードを読み取ってください。QRコードや設定キーを撮影・共有しないでください。</p><button id="enroll" type="button">認証アプリを登録</button><div id="secretbox" hidden><img id="qr" alt="認証アプリ登録用QRコード" hidden><details><summary>手動入力する場合</summary><code id="secret"></code></details></div></div><form id="verifyform" hidden><label for="code">認証アプリの6桁コード</label><input id="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required><button>認証する</button></form><button class="secondary" id="back">ログアウト</button></section>
 <section id="dashboard" hidden><div class="row"><h2>勤務希望 管理者メニュー</h2><button class="secondary" id="logout">ログアウト</button></div><p class="ok">管理者認証済み</p><p class="warn">職員用の一覧にはPIN設定済みの有効な職員が表示されます。日勤のシフト案はExcelに保存できます。</p><button id="reload" class="secondary">再読み込み</button><h3>職員一覧</h3><table><thead><tr><th>職員名</th><th>状態</th></tr></thead><tbody id="staff"></tbody></table><h3>職員登録・変更</h3><form id="staffForm"><label for="editStaff">対象職員</label><select id="editStaff"><option value="">新規登録</option></select><label for="staffName">職員名</label><input id="staffName" maxlength="100" required><label for="staffRole">勤務区分</label><select id="staffRole" required><option value="employee">社員</option><option value="part">パート</option><option value="director">施設長</option><option value="service">サービス管理責任者</option><option value="deputy">施設長代理</option><option value="island">アイランド勤務</option></select><label for="staffDuty">入浴・買物の担当条件</label><select id="staffDuty"><option value="both">入浴・買物</option><option value="shop">買物のみ</option><option value="first">買物優先</option><option value="none">対象外</option></select><label for="staffBlank">希望の空欄の扱い</label><select id="staffBlank"><option value="true">出勤可能</option><option value="false">出勤不可</option></select><label for="staffActive">利用状態</label><select id="staffActive"><option value="true">有効</option><option value="false">無効（ログイン停止）</option></select><button type="submit">職員情報を保存</button></form><h3>職員PINの設定・再設定</h3><form id="pinForm"><p class="muted">上の対象職員を選択してください。設定済みPINを表示することはできません。</p><label for="newPin">新しい4桁のPIN</label><input id="newPin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" required><label for="confirmPin">確認入力</label><input id="confirmPin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" required><button type="submit">PINを設定</button></form><h3>受付状況</h3><table><thead><tr><th>対象月</th><th>受付</th><th>提出数</th></tr></thead><tbody id="periods"></tbody></table><h3>勤務希望と日勤シフト</h3><label for="detailMonth">対象月</label><select id="detailMonth"></select><p id="detailSummary" class="muted"></p>
 <div id="planner">
@@ -95,7 +116,7 @@ table{font-size:18px}
 <input type="file" id="template" accept=".xlsx" aria-label="法人勤務表"><button id="copyExcel">勤務表のコピーを出力</button><p role="status" id="autoExportStatus"></p></details></div></div>
 <h3>職員別の勤務希望</h3><div style="overflow-x:auto"><table><thead><tr><th>職員</th><th>提出状況</th><th>提出日時（日本時間）</th></tr></thead><tbody id="detailStaff"></tbody></table></div><label for="detailPerson">希望内容を確認する職員</label><div class="wishNav"><select id="detailPerson"></select><button class="secondary" type="button" id="prevPerson">前の職員</button><button class="secondary" type="button" id="nextPerson">次の職員</button></div><div id="detailContents" aria-live="polite"></div></section>
 <footer class="muted">福City・セントラル｜管理者専用・試験版</footer></main>
-<script>
+<script src="./admin-session.js?v=cf3c4b93ab1b" integrity="sha384-zzxLk6sbkEIX3F9pPQEpVm0QwSd8cYYdH3Ywb6PdK1RQ9KiFCW8qnE6SmYZrkskH"></script><script>
 'use strict';
 const BASE='https://onjghqboxbceaktuiryr.supabase.co', KEY="sb_publishable_s_LAc-A_8D912CpwdwCTgg_Y04-GsUB";
 const $=id=>document.getElementById(id);
@@ -117,10 +138,10 @@ function qrSource(value){
 }
 async function request(path,method='GET',body,auth=true,representation=false){
  const headers={apikey:KEY,'Content-Type':'application/json'};if(representation)headers.Prefer='return=representation';
- if(auth){if(!access)throw Error('ログインしてください。');headers.Authorization='Bearer '+access}
+ if(auth){if(!path.startsWith('/auth/v1/logout'))await session.renew();if(!access)throw Error('ログインしてください。');headers.Authorization='Bearer '+access}
  const r=await fetch(BASE+path,{method,headers,body:body===undefined?undefined:JSON.stringify(body),cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(20000)});
  let d=null;const raw=await r.text();if(raw){try{d=JSON.parse(raw)}catch{}}
- if(!r.ok){if(d?.error_code==='mfa_verification_failed'||d?.code==='mfa_verification_failed')throw Error('認証コードが一致しません。認証アプリの新しい6桁を確認してください。');if(r.status===429)throw Error('操作回数が多すぎます。時間をおいてお試しください。');if(d?.error_code==='invalid_credentials'||d?.code==='invalid_credentials')throw Error('メールアドレスまたはパスワードが違います。');if(r.status===401)throw Error('認証情報が正しくないか期限切れです。');throw Error('処理できませんでした（'+r.status+'）。入力と設定を確認してください。')}
+ if(!r.ok){if(auth&&r.status===401){session.end();reset()}if(d?.error_code==='mfa_verification_failed'||d?.code==='mfa_verification_failed')throw Error('認証コードが一致しません。認証アプリの新しい6桁を確認してください。');if(r.status===429)throw Error('操作回数が多すぎます。時間をおいてお試しください。');if(d?.error_code==='invalid_credentials'||d?.code==='invalid_credentials')throw Error('メールアドレスまたはパスワードが違います。');if(r.status===401)throw Error('認証情報が正しくないか期限切れです。');throw Error('処理できませんでした（'+r.status+'）。入力と設定を確認してください。')}
  return d;
 }
 function token(j){if(!j||typeof j.access_token!=='string'||j.access_token.split('.').length!==3)throw Error('認証応答が無効です。');access=j.access_token}
@@ -128,7 +149,7 @@ function claims(){const p=access.split('.')[1].replace(/-/g,'+').replace(/_/g,'/
 async function checkAccount(){
  const u=await request('/auth/v1/user');if(!uuid.test(u?.id||''))throw Error('管理者を確認できません。');
  const rows=await request('/rest/v1/app_accounts?select=user_id,account_role,active&user_id=eq.'+u.id);
- if(!Array.isArray(rows)||!rows.some(a=>a.user_id===u.id&&a.account_role==='admin'&&a.active===true))throw Error('管理者権限がありません。');
+ if(!Array.isArray(rows)||!rows.some(a=>a.user_id===u.id&&a.account_role==='admin'&&a.active===true)){session.end();throw Error('管理者権限がありません。')}
  userId=u.id;return u;
 }
 function cells(parent,values){const tr=document.createElement('tr');for(const v of values){const td=document.createElement('td');td.textContent=String(v??'');tr.append(td)}parent.append(tr)}
@@ -221,19 +242,13 @@ function renderDetail(){
 $('detailMonth').onchange=fillDetailPeople;$('detailPerson').onchange=renderDetail;
 
 async function run(fn,failReset=false){if(busy)return;busy=true;for(const b of document.querySelectorAll('button'))b.disabled=true;try{await fn()}catch(e){if(failReset)reset();say(e instanceof Error?e.message:'通信に失敗しました。')}finally{busy=false;for(const b of document.querySelectorAll('button'))b.disabled=false;window.syncRosterUI?.()}}
-const adminEmailKey='central:admin:email:v1';
-try{
- const savedEmail=localStorage.getItem(adminEmailKey);
- if(savedEmail&&!$('email').value)$('email').value=savedEmail;
-}catch{}
+const session=adminSession('day',BASE,KEY,token,reset,say)
 $('loginform').onsubmit=e=>{e.preventDefault();run(async()=>{
  const pw=$('password').value;const email=$('email').value.trim();$('password').value='';
- token(await request('/auth/v1/token?grant_type=password','POST',{email,password:pw},false));
+ const result=await request('/auth/v1/token?grant_type=password','POST',{email,password:pw},false)
+ token(result)
  await checkAccount();await refresh();
- $('email').value=email;
- try{localStorage.setItem(adminEmailKey,email)}catch{
-  say('ログインしました。ブラウザの設定によりメールアドレスを記憶できませんでした。',true)
- }
+ session.save(result,email)
 },true)};
 $('enroll').onclick=()=>run(async()=>{
  if(factor)return;
@@ -250,9 +265,9 @@ $('verifyform').onsubmit=e=>{e.preventDefault();run(async()=>{
  const code=$('code').value.trim();$('code').value='';if(!uuid.test(factor)||!/^\d{6}$/.test(code))throw Error('認証コードを確認してください。');
  const c=await request('/auth/v1/factors/'+factor+'/challenge','POST',{});
  if(!uuid.test(c?.id||''))throw Error('認証を開始できません。');
- token(await request('/auth/v1/factors/'+factor+'/verify','POST',{challenge_id:c.id,code}));
+ const verified=await request('/auth/v1/factors/'+factor+'/verify','POST',{challenge_id:c.id,code});token(verified);
  if(claims().aal!=='aal2')throw Error('二段階認証が完了していません。');
- clearSecret();await refresh();
+ clearSecret();await refresh();session.save(verified,$("email").value.trim());
 })};
 
 function dutyValue(kind,value){
@@ -283,6 +298,7 @@ function fillStaff(){
 }
 $('editStaff').onchange=fillStaff;
 async function manage(body){
+ await session.renew()
  if(!['aal1','aal2'].includes(claims().aal)||!Array.isArray(claims().amr)||!claims().amr.some(m=>m?.method==='password'))throw Error('メールアドレスとパスワードでログインしてください。');
  const r=await fetch(BASE+'/functions/v1/central-admin-gateway',{method:'POST',headers:{'Content-Type':'application/json',apikey:KEY,Authorization:'Bearer '+access},body:JSON.stringify(body),credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(20000)});
  let j;try{j=await r.json()}catch{throw Error('処理結果を確認できません。')}
@@ -329,9 +345,9 @@ $('pinForm').onsubmit=e=>{e.preventDefault();run(async()=>{
  await manage({action:'pin',staff_id:id,pin});say('PINを設定しました。',true);
 })};
 
-function logout(){run(async()=>{try{if(access)await request('/auth/v1/logout?scope=local','POST',{})}finally{reset()}say('ログアウトしました。',true)})}
+function logout(){run(async()=>{session.forget();try{if(access)await request('/auth/v1/logout?scope=local','POST',{})}finally{reset()}say('ログアウトしました。',true)})}
 $('logout').onclick=logout;$('back').onclick=logout;$('reload').onclick=()=>run(refresh,true);
-window.addEventListener('pagehide',reset);
+session.restore(fn=>run(fn,true),async()=>{await checkAccount();await refresh()})
 
 ;(()=>{
 const key=(i,d)=>i+','+d;const off=v=>!v||v==='休'||v==='有';const type=v=>v?.slice(1,2);const opts=i=>['','休','有',...(role(i)==='island'?['IM']:role(i)==='service'?['管N']:role(i)==='director'?['管N','AE','BE','CE','AL','BL','CL']:['AE','BE','CE','AL','BL','CL',...(isPart(i)?[]:['CN','CM',...(role(i)==='deputy'?['YM']:[])])])];function label(v,i,p=isPart(i)){if(!v||v==='休'||v==='有')return v||'未配置';let t=type(v);return (v[0]==='管'?'':v[0]==='I'?'アイランド ':v[0]==='Y'?'ヤンキース ':v[0]+'棟 ')+({E:p?'7:30～13:00':'7:30～16:30',L:p?'13:30～19:00':'10:00～19:00',N:'8:00～17:00',M:'9:00～18:00'}[t]||'');}function date(d){let [y,m]=activeMonth.split('-').map(Number);return new Date(y,m-1,d+1)}function publicHoliday(d){return (holidayData[activeMonth]||[]).includes(d+1)}function holiday(d){return [0,6].includes(date(d).getDay())||publicHoliday(d)}

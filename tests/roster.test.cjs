@@ -49,7 +49,7 @@ function tab(){
  const document={getElementById:id=>el[id],createElement:tag=>new E(tag),querySelectorAll:()=>[]};
  function Option(text,value){const x=new E('option');x.textContent=text;x.value=value;return x}
  const ctx={document,Option,console,crypto:webcrypto,TextEncoder,TextDecoder,fetch:fetchMock,AbortSignal,Blob,URL,localStorage:{getItem:()=>null},addEventListener:()=>{},confirm:m=>{confirmations.push(m);return dialogAccept},alert:()=>{},setTimeout,clearTimeout,periods,admin};
- ctx.window=ctx;vm.createContext(ctx);vm.runInContext(script.replace(/\}\)\(\);\s*$/,`window.test={state:()=>({c:roster,A,S,W,F,assignments,N}),select:id=>{$('detailMonth').value=id;preparePlan()},start:()=>{access='mock';userId=admin;periodRows=periods;},render,live};})();`),ctx);
+ ctx.window=ctx;vm.createContext(ctx);vm.runInContext(fs.readFileSync(require('path').join(__dirname,'../admin-session.js'),'utf8'),ctx);vm.runInContext(script.replace(/\}\)\(\);\s*$/,`window.test={state:()=>({c:roster,A,S,W,F,assignments,N}),select:id=>{$('detailMonth').value=id;preparePlan()},start:()=>{access='mock';userId=admin;periodRows=periods;},render,live};})();`),ctx);
  ctx.test.start();
  return {ctx,el,select:id=>ctx.test.select(id),state:()=>ctx.test.state(),status:()=>el.rosterStatus.textContent,plan:()=>clone(ctx.test.state().A),jobs:()=>clone(ctx.test.state().assignments),make:()=>el.makePlan.onclick(),open:()=>el.openRoster.onclick(),retry:()=>el.retryRoster.onclick()};
 }
