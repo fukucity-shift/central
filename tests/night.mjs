@@ -37,12 +37,14 @@ const {ctx,el}=page('index',(url,o)=>api(new Request(url,{...o,headers:{...o.hea
 await ctx.testing.connect(entry)
 assert.equal(el.staff.children.length,2)
 el.staff.value=id;el.pin.value='0123';await el.loginForm.onsubmit({preventDefault(){}})
-assert.equal(el.choices.children.length,4)
+assert.deepEqual(el.choices.children.map(b=>b.textContent),['早番','遅番','両方可','有給'])
+assert(el.choices.children.every(b=>!b.children.length))
 for(let k=0;k<4;k++){
  el.choices.children[k].onclick()
  const buttons=el.cal.children.filter(x=>x.tag==='button')
  assert.equal(buttons.length,29);buttons[k].onclick()
 }
+assert.deepEqual(el.cal.children.filter(x=>x.tag==='button').slice(0,2).map(b=>b.children[1].textContent),['早番','遅番'])
 await el.submit.onclick();assert.equal(el.status.textContent,'提出済み')
 await el.logout.onclick();assert(el.app.hidden)
 let set=0,opened=false
@@ -93,3 +95,15 @@ b.member.value=people[1].id;b.scope.value='month';b.member.onchange()
 b.high.value='40';await b.ruleSave.onclick();assert.match(b.planNote.textContent,/閲覧専用/)
 await b.make.onclick();conflict=true;await b.storePlan.onclick();assert.match(b.feedback.textContent,/未保存/)
 console.log('PASS planning, carry, limits, paid leave, missing worker, save, resume, stale, revision conflict')
+
+const engine=fs.readFileSync(new URL('../night/admin.html',import.meta.url),'utf8').split('const shifts=')[1].split('let planning=')[0]
+vm.runInNewContext('const shifts='+engine+`
+ const roster=planningStaff({length:28,people:[{name:'test',prefs:{1:'E',2:'L'},high:14}]})
+ const result=build(roster)
+ assert.equal(result.worked[0],14)
+ assert.equal(result.plan[0][0],0)
+ assert.equal(result.plan[1][1],0)
+ assert(result.problems.includes('1日 A棟 遅番 不足'))
+ assert(result.problems.includes('2日 A棟 早番 不足'))
+`,{assert})
+console.log('PASS early/late labels and shift-hour totals')

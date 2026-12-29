@@ -34,7 +34,7 @@ summary{cursor:pointer;padding:12px 0}details{border-top:1px solid #dbe6ec}detai
 <button id="ruleSave" class="primary">条件を保存</button> <button id="ruleReset">この月を基本条件に戻す</button>
 </details>
 <p id="overview"></p>
-<p>各棟に18:45〜翌6:45（実働8時間）と22:00〜翌8:00（実働6時間）を各1名。最大2連勤。前月末は前月の保存案を参照します。</p>
+<p>各棟に早番・遅番を各1名ずつ配置します。最大2連勤。前月末は前月の保存案を参照します。</p>
 <p>有給の時間算定は保留中です。備考・日勤との重複は個別に確認してください。</p>
 <button id="make" class="primary">仮案を自動作成</button> <button id="storePlan">仮案を保存</button>
 <p id="planNote" role="status"></p>
@@ -92,7 +92,7 @@ function draw(m,s){
  $('toggle').textContent=s.open?'受付を締め切る':'受付を開始する';$('toggle').disabled=false
  $('progress').textContent=s.people.length+'名中 '+s.people.filter(p=>p.ready).length+'名が設定済み（日勤共用を含む）'
  sel.replaceChildren(new Option('職員を選択',''));$('list').replaceChildren()
- const labels={E:'18:45',L:'22:00',Y:'両方可',有:'有給'}
+ const labels={E:'早番',L:'遅番',Y:'両方可',有:'有給'}
  for(const p of s.people){
   sel.add(new Option(p.name+' ／ '+(p.shared?'日勤共用':p.ready?'設定済み':'未設定'),p.id))
   if(!p.submitted){$('list').append(text('p',p.name+'　未提出'));continue}
@@ -146,7 +146,7 @@ $('get').onclick=()=>task(async()=>{
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('invite').value);say('案内リンクをコピーしました。')}catch{$('invite').select();say('選択されたリンクをコピーしてください。')}}
 $('hide').onclick=hide
 window.addEventListener('pagehide',clear)
-const shifts=['18:45','22:00'],hours=[8,6]
+const shifts=['早番','遅番'],hours=[8,6]
 function inspect(staff,plan){
  const problems=[],worked=staff.map(()=>0),count=staff.map(()=>0),runs=staff.map(p=>p.prev),paid=staff.map(p=>p.days.filter(x=>x==='有').length)
  plan.forEach((row,d)=>{
@@ -217,7 +217,7 @@ function planningStaff(snapshot){
  if(!Number.isInteger(n)||n<28||n>31)throw Error('対象月の日数を確認してください。')
  return snapshot.people.map(p=>({
   ...p,prev:p.tail??0,min:p.prefs?p.low:null,max:p.high,
-  days:Array.from({length:n},(_,d)=>({E:'18:45',L:'22:00',Y:'両','有':'有'}[p.prefs?.[d+1]]||''))
+  days:Array.from({length:n},(_,d)=>({E:'早番',L:'遅番',Y:'両','有':'有'}[p.prefs?.[d+1]]||''))
  }))
 }
 function encodeRows(plan,staff){return plan.map(row=>row.map(i=>i===null?null:staff[i].id))}
