@@ -19,6 +19,10 @@ new Function(script);
 async function fetchMock(url,opts){
  const u=new URL(url),path=u.pathname,params=u.searchParams,m=opts.method,data=opts.body?JSON.parse(opts.body):null;
  const reply=(json,status=200)=>({ok:status>=200&&status<300,status,text:async()=>JSON.stringify(json)});
+ if(path.endsWith('/central_day_print_layout')){
+  assert.equal(data.p_revision,saved.get(data.p_period).roster_data.revision)
+  return reply({legend:{},exclude:[]})
+ }
  if(path.endsWith('/day_roster_events'))return reply(events);
  if(path.endsWith('/staff'))return reply(staff);
  if(path.endsWith('/staff_shift_settings'))return reply(cfg);
@@ -50,6 +54,7 @@ function tab(){
  function Option(text,value){const x=new E('option');x.textContent=text;x.value=value;return x}
  const ctx={document,Option,console,crypto:webcrypto,TextEncoder,TextDecoder,fetch:fetchMock,AbortSignal,Blob,URL,localStorage:{getItem:()=>null},addEventListener:()=>{},confirm:m=>{confirmations.push(m);return dialogAccept},alert:()=>{},setTimeout,clearTimeout,periods,admin};
  ctx.window=ctx;vm.createContext(ctx);vm.runInContext(fs.readFileSync(require('path').join(__dirname,'../admin-session.js'),'utf8'),ctx);vm.runInContext(script.replace(/\}\)\(\);\s*$/,`window.test={state:()=>({c:roster,A,S,W,F,assignments,N}),select:id=>{$('detailMonth').value=id;preparePlan()},start:()=>{access='mock';userId=admin;periodRows=periods;},render,live};})();`),ctx);
+ for(const file of ['day-format.js','day-excel.js'])vm.runInContext(fs.readFileSync(require('path').join(__dirname,'..',file),'utf8'),ctx)
  ctx.test.start();
  return {ctx,el,select:id=>ctx.test.select(id),state:()=>ctx.test.state(),status:()=>el.rosterStatus.textContent,plan:()=>clone(ctx.test.state().A),jobs:()=>clone(ctx.test.state().assignments),make:()=>el.makePlan.onclick(),open:()=>el.openRoster.onclick(),retry:()=>el.retryRoster.onclick()};
 }
@@ -88,11 +93,13 @@ function change(p,i=20){
  lostResponse=true;change(p,110);await waitSave(p);assert.deepEqual(p.plan(),saved.get(periods[0].id).roster_data.people.map(r=>r.shifts));
  console.log('PASS timeout after successful write');
  const other=tab();other.select(periods[0].id);await status(other,/保存済みの案を復元/);
+ await p.el.dayPrint.onclick();assert.equal(downloaded,'日勤勤務表_2027年1月_仮案.xlsx',p.status())
  const lock=()=>p.el.lockPlan.onclick(),savedPlan=p.plan(),n=writes.length;
  dialogAccept=false;await lock();assert.equal(writes.length,n);assert.match(confirmations.at(-1),/要確認 [0-9]+件/);dialogAccept=true;
  await lock();assert.match(p.status(),/確定済み/);
  assert(p.el.makePlan.disabled&&p.el.planTable.querySelectorAll('select').every(e=>e.disabled));
  assert(!p.el.copyExcel.disabled&&!p.el.downloadPlan.disabled);
+ await p.el.dayPrint.onclick();assert.equal(downloaded,'日勤勤務表_2027年1月_確定版.xlsx',p.status())
  p.el.downloadPlan.onclick();assert.match(downloaded,/確定_2027-01/);
  await p.make();assert.equal(writes.length,n+1);
  change(other);await status(other,/別の画面/);assert.equal(writes.length,n+1);

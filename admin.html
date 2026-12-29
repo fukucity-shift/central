@@ -99,7 +99,7 @@ main>header small{font-size:14px;letter-spacing:1px;color:#b4eee5}
 #proxyDialog [data-value="X"]{background:#e8e0ff}
 #proxyDialog [aria-pressed=true]{outline:2px solid #174e60}
 </style>
-</head>
+<script defer src="./day-format.js?v=e8b2011dfbbd" integrity="sha384-6LIBHfu9vakrDLzkyEKi0uQ3ilpeb+CO+uV3xAMJaMO2IpUcZ60LLM0lgkTvJOhQ"></script><script defer src="./day-excel.js?v=f63e50464a8e" integrity="sha384-9j5QRkqOB1pVYWgkmPzuwq0FCs8I7/DNNum7jMWyNoX4x6Mc7/AZaD20SZIkdKLY"></script></head>
 <body><main><header><small>セントラル　／　管理者専用</small><h1>日勤シフト管理</h1></header><p id="message" role="status"></p>
 <section id="login"><h2>管理者ログイン</h2><p class="intro">日勤・夜勤共通の管理者アカウントを使用します。</p><form id="loginform"><label for="email">メールアドレス</label><input id="email" type="email" required autocomplete="username"><label for="password">パスワード</label><input id="password" type="password" required autocomplete="current-password"><div class="loginOptions">
 <label><input type="checkbox" id="rememberEmail" autocomplete="off">メールアドレスを記憶する</label>
@@ -125,7 +125,7 @@ main>header small{font-size:14px;letter-spacing:1px;color:#b4eee5}
 <button id="makePlan">提出済みの希望でシフト作成</button>
 <div id="planStatus" role="status"></div>
 <div id="draft" hidden>
-<div class="row"><h3 id="planTitle"></h3><button id="downloadPlan" class="secondary">簡易Excel出力</button></div>
+<div class="row"><h3 id="planTitle"></h3><button id="dayPrint" type="button" disabled>Excel出力</button><button id="downloadPlan" class="secondary">簡易Excel出力</button></div>
 <p class="muted">施設長代理は原則9:00～18:00、施設長は原則8:00～17:00です。本人の午前・午後の出勤指定を優先し、それ以外の早出・遅番は不足時のみ補い、C棟の早出・遅番を先に確保します。勤務を選んで修正できます。作成・勤務修正は自動保存されます。「自動保存しました」を確認してから画面を移動してください。</p>
 <div id="paidTotals"></div><details><summary>職員別の勤務時間</summary><p class="muted">シフト案から計算した時間です。パートは1日5時間、その他は1日8時間換算の目安です。有給は同じ時間で換算します。</p><div id="hoursTable" style="overflow:auto"></div></details><details id="warnings"><summary id="issueCount"></summary><ul id="issues"></ul></details>
 <div id="grid" tabindex="0"><table id="planTable"></table></div>
@@ -918,6 +918,29 @@ function render(restored=false){
   })
  });if(restored)showJobs();else allocate();$('grid').scrollLeft=0;syncRosterControls();
 }
+$('dayPrint').onclick=async()=>{
+ const c=roster
+ if(!c||!live(c)||!c.row||c.saving||c.dirty||c.loading||c.invalid||c.conflict||(c.stale&&!locked(c)))return
+ const data=c.row.roster_data
+ c.loading=true;syncRosterControls()
+ try{
+  if(!window.buildDayWorkbook)throw Error('書式を取得できません。画面を再読み込みしてください。')
+  if(!locked(c)&&(await rosterInput(c.p)).hash!==data.input_hash){
+   c.stale=true;throw Error('希望または条件が更新されました。最新の内容で再作成してください。')
+  }
+  if(!live(c))return
+  const settings=await request('/rest/v1/rpc/central_day_print_layout','POST',{p_period:c.p.id,p_revision:data.revision})
+  if(!live(c))return
+  if(settings?.conflict||c.row.roster_data.revision!==data.revision||c.dirty||c.saving)throw Error('勤務表が変わりました。保存済みの案を開き直してください。')
+  decodeRoster(data,c.p)
+  if(problems.length&&!confirm(titleFor(c)+'　要確認 '+problems.length+'件。内容を確認してExcel出力しますか？'))return
+  const {blob,filename}=window.buildDayWorkbook(data,settings,{zip,label,meet:meetingAt,jobs,holidays:holidayData[data.month]||[]})
+  const link=node('a');link.href=URL.createObjectURL(blob);link.download=filename
+  link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000)
+  rosterMessage(c,'日勤勤務表を出力しました。印刷範囲は勤務欄までです。','ok')
+ }catch(e){rosterMessage(c,e.message||'出力できませんでした。','err')}
+ finally{c.loading=false;if(live(c))syncRosterControls()}
+}
 $('downloadPlan').onclick=()=>{
  if(!A.length||roster?.loading||(roster?.stale&&!locked(roster))||roster?.conflict||roster?.invalid)return;
  const dates=Array.from({length:N},(_,d)=>day(d)+' '+meeting(d));
@@ -1241,6 +1264,7 @@ function syncRosterControls(){
  for(const el of $('limits').querySelectorAll('input'))el.disabled=blocked;
  for(const el of $('dutyOptions').querySelectorAll('select'))el.disabled=final||c.loading||c.stale||c.conflict||c.invalid;
  for(const el of $('planTable').querySelectorAll('select'))el.disabled=final||c.loading||c.stale||c.conflict||c.invalid;
+ $('dayPrint').disabled=!c.row||c.saving||c.dirty||c.loading||(!final&&c.stale)||c.conflict||c.invalid||!A.length;
  $('downloadPlan').disabled=c.loading||(!final&&c.stale)||c.conflict||c.invalid;
  $('copyExcel').disabled=c.loading||(!final&&c.stale)||c.conflict||c.invalid;
  $('template').disabled=c.loading||(!final&&c.stale)||c.conflict||c.invalid;
