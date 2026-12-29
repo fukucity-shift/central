@@ -19,6 +19,15 @@ new Function(script);
 async function fetchMock(url,opts){
  const u=new URL(url),path=u.pathname,params=u.searchParams,m=opts.method,data=opts.body?JSON.parse(opts.body):null;
  const reply=(json,status=200)=>({ok:status>=200&&status<300,status,text:async()=>JSON.stringify(json)});
+ if(path.endsWith('/shift_periods')){
+  assert.equal(m,'PATCH');assert.equal(params.get('shift_kind'),'eq.day');
+  assert.equal(params.get('submission_deadline'),'is.null');
+  assert.equal(opts.headers.Prefer,'return=representation');
+  const p=remote.find(p=>params.get('id')==='eq.'+p.id&&params.get('month_start')==='eq.'+p.month_start&&params.get('is_open')==='eq.'+p.is_open);
+  if(!p)return reply([]);
+  assert.deepEqual(data,p.is_open?{is_open:false}:{is_open:true,submission_deadline:null});
+  Object.assign(p,data);return reply([p])
+ }
  if(path.endsWith('/central_day_print_layout')){
   assert.equal(data.p_revision,saved.get(data.p_period).roster_data.revision)
   return reply({legend:{},exclude:[]})
@@ -47,6 +56,7 @@ async function fetchMock(url,opts){
  }
  throw Error('Unexpected URL '+path)
 }
+const remote=periods.map(p=>({...p}));
 const clone=x=>JSON.parse(JSON.stringify(x));
 function tab(){
  const el=Object.fromEntries([...html.matchAll(/id="([^"]+)"/g)].map(x=>[x[1],new E()]));
@@ -67,6 +77,15 @@ function change(p,i=20){
 (async()=>{
  const p=tab();p.select(periods[0].id);await status(p,/保存済みの案はありません/);await p.make();await waitSave(p);
  assert.match(p.el.prevStatus.textContent,/2026-12 未保存。当月のみ判定/);assert.equal(writes.length,1);assert.equal(writes[0].method,'POST');assert.equal(saved.size,1);
+ const original=clone([...saved]),beforeSub=clone(sub);
+ dialogAccept=false;await p.el.dayToggle.onclick();assert(remote[0].is_open);
+ dialogAccept=true;await p.el.dayToggle.onclick();assert(!remote[0].is_open&&remote[1].is_open);
+ assert.equal(p.el.dayToggle.textContent,'受付を再開する');
+ await p.el.dayToggle.onclick();assert(remote[0].is_open);assert.equal(p.el.dayToggle.textContent,'受付を締め切る');
+ remote[0].is_open=false;await p.el.dayToggle.onclick();assert(p.el.dayToggle.hidden);assert.match(p.el.message.textContent,/再読み込み/);
+ delete periods[0].unknown;remote[0].is_open=true;confirmations.length=0;
+ assert.deepEqual([...saved],original);assert.deepEqual(sub,beforeSub);
+ console.log('PASS day intake cancellation, close, reopen, month isolation, stale update and preserved data');
  const first=saved.get(periods[0].id).roster_data;assert.equal(first.people.length,17);
  assert.equal(first.people[3].shifts[13],'休');assert.equal(first.people[6].shifts[13],'有');assert.equal(first.people[9].shifts[13],'休');assert.equal(first.people[7].shifts[13],'CL');assert.equal(first.people.filter(r=>!['休','有'].includes(r.shifts[13])).length,14);
  assert.deepEqual(p.plan(),first.people.map(r=>r.shifts));

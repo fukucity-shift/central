@@ -111,6 +111,7 @@ main>header small{font-size:14px;letter-spacing:1px;color:#b4eee5}
 <a href="#reception">受付状況</a><a href="#schedule">シフト作成</a><a href="#requests">提出状況</a><a href="#members">職員・PIN設定</a>
 <button id="logout" class="secondary">ログアウト</button></nav>
 <section class="block" id="reception"><h2>受付状況</h2><div class="controls"><label for="detailMonth">対象月</label><select id="detailMonth"></select><button type="button" id="proxyOpen">希望を代理入力</button><button id="reload" class="secondary">再読み込み</button></div><p id="detailSummary" class="muted"></p>
+<button id="dayToggle" type="button" class="primary" hidden>受付を締め切る</button>
 
 <details><summary>月別の受付状況</summary><table><thead><tr><th>対象月</th><th>受付</th><th>提出数</th></tr></thead><tbody id="periods"></tbody></table></details></section>
 <section class="block" id="schedule"><h2>シフト作成</h2><div id="planner">
@@ -204,7 +205,6 @@ async function refresh(){
  $('staff').replaceChildren();$('periods').replaceChildren();
  for(const s of staff)cells($('staff'),[s.display_name,s.active?'有効':'無効']);
  staffRows=staff;configRows=cfg;const prev=$('editStaff').value;$('editStaff').replaceChildren(new Option('新規登録',''));for(const p of staffRows)$('editStaff').add(new Option(p.display_name+(p.active?'':'（無効）'),p.id));if(staffRows.some(p=>p.id===prev))$('editStaff').value=prev;fillStaff();
- for(const p of periods)cells($('periods'),[p.month_start.slice(0,7),p.is_open&&(!p.submission_deadline||Date.parse(p.submission_deadline)>Date.now())?'受付中':'締切',sub.filter(s=>s.period_id===p.id&&s.submitted_at).length+'件']);
  periodRows=periods;submissionRows=sub;fillDetailMonths();
  screen('dashboard');say('管理者認証・データ取得に成功しました。',true);
 }
@@ -217,16 +217,48 @@ function wishText(code,role){
 }
 function dateLabel(value){if(!value)return '—';const d=new Date(value);return Number.isNaN(+d)?'—':d.toLocaleString('ja-JP',{timeZone:'Asia/Tokyo',hour12:false})}
 function fillDetailMonths(){const sel=$('detailMonth'),prev=sel.value;sel.replaceChildren();for(const p of periodRows)sel.add(new Option(p.month_start.slice(0,7).replace('-','年')+'月',p.id));if(periodRows.some(p=>p.id===prev))sel.value=prev;fillDetailPeople()}
+function showIntake(){
+ const period=periodRows.find(p=>p.id===$('detailMonth').value);
+ const toggle=$('dayToggle');
+ const accepting=p=>p.is_open&&(!p.submission_deadline||Date.parse(p.submission_deadline)>Date.now());
+ const state=p=>p.unknown?'要再読み込み':accepting(p)?'受付中':'締切';
+ const counts=new Map();
+ for(const row of submissionRows)if(row.submitted_at)counts.set(row.period_id,(counts.get(row.period_id)||0)+1);
+ $('periods').replaceChildren();
+ for(const p of periodRows)cells($('periods'),[p.month_start.slice(0,7),state(p),(counts.get(p.id)||0)+'件']);
+ toggle.hidden=!period||!!period.unknown;
+ if(!period){$('detailSummary').textContent='受付対象月がありません。';return}
+ toggle.textContent=accepting(period)?'受付を締め切る':'受付を再開する';
+ $('detailSummary').textContent=period.month_start.slice(0,7)+'　'+state(period)+' ／ 表示対象 '+$('detailStaff').children.length+'名 ／ 提出済み '+(counts.get(period.id)||0)+'名（無効職員は保存記録がある場合のみ表示）';
+}
+$('dayToggle').onclick=()=>run(async()=>{
+ const p=periodRows.find(row=>row.id===$('detailMonth').value);
+ if(!p||p.unknown||p.shift_kind!=='day'||!uuid.test(p.id))return;
+ const open=!p.is_open||!!(p.submission_deadline&&Date.parse(p.submission_deadline)<=Date.now());
+ const month=p.month_start.slice(0,7);
+ if(!confirm(month+' の日勤希望の受付を'+(open?'再開しますか？':'締め切りますか？')+'\n'+
+   (open?'職員が希望を提出・修正できるようになります。自動締切はありません。':'職員の提出・修正を停止します。提出済みの希望は残ります。')))return;
+ const deadline=p.submission_deadline?'eq.'+encodeURIComponent(p.submission_deadline):'is.null';
+ const path='/rest/v1/shift_periods?id=eq.'+p.id+'&shift_kind=eq.day&month_start=eq.'+p.month_start+
+   '&is_open=eq.'+p.is_open+'&submission_deadline='+deadline+'&select=id,is_open,submission_deadline';
+ try{
+  const result=await request(path,'PATCH',open?{is_open:true,submission_deadline:null}:{is_open:false},true,true);
+  if(!Array.isArray(result)||result.length!==1||result[0].id!==p.id||result[0].is_open!==open)throw Error();
+  p.is_open=open;p.submission_deadline=result[0].submission_deadline;
+ }catch(e){
+  if(!periodRows.includes(p))throw e;
+  p.unknown=true;showIntake();
+  throw Error(month+' の受付状態を確認できません。別の画面で変更された可能性があります。「再読み込み」でご確認ください。')
+ }
+ if(periodRows.includes(p)){showIntake();say(month+' の日勤希望の受付を'+(open?'再開しました。':'締め切りました。'),true)}
+});
 function fillDetailPeople(){preparePlan();
  const month=$('detailMonth').value,person=$('detailPerson'),prev=person.value;
  person.replaceChildren(new Option('職員を選択してください',''));$('detailStaff').replaceChildren();
  const rows=submissionRows.filter(r=>r.period_id===month),eligible=new Set(configRows.map(c=>c.staff_id));
  const people=month?staffRows.filter(p=>(p.active&&eligible.has(p.id))||rows.some(r=>r.staff_id===p.id)):[];
- const submitted=people.filter(p=>rows.some(r=>r.staff_id===p.id&&r.submitted_at)).length;
- const period=periodRows.find(p=>p.id===month);
- const accepting=period?.is_open&&(!period.submission_deadline||Date.parse(period.submission_deadline)>Date.now());
- $('detailSummary').textContent=period?period.month_start.slice(0,7)+'　'+(accepting?'受付中':'締切')+' ／ 表示対象 '+people.length+'名 ／ 提出済み '+submitted+'名（無効職員は保存記録がある場合のみ表示）':'受付対象月がありません。';
  for(const p of people){const row=rows.find(r=>r.staff_id===p.id),status=row?.submitted_at?'提出済み':row?'下書き・未提出':'未入力';const name=p.display_name+(p.active?'':'（無効）');cells($('detailStaff'),[name,status,dateLabel(row?.submitted_at)]);person.add(new Option(name,p.id))}
+ showIntake();
  if(people.some(p=>p.id===prev))person.value=prev;else if(people.length===1)person.value=people[0].id;renderDetail();
 }
 const holidayData={"2026-01":[1,12],"2026-02":[11,23],"2026-03":[20],"2026-04":[29],"2026-05":[3,4,5,6],"2026-07":[20],"2026-08":[11],"2026-09":[21,22,23],"2026-10":[12],"2026-11":[3,23],"2027-01":[1,11],"2027-02":[11,23],"2027-03":[21,22],"2027-04":[29],"2027-05":[3,4,5],"2027-07":[19],"2027-08":[11],"2027-09":[20,23],"2027-10":[11],"2027-11":[3,23]};
