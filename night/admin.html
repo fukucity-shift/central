@@ -34,7 +34,7 @@ summary{cursor:pointer;padding:12px 0}details{border-top:1px solid #dbe6ec}detai
 <button id="ruleSave" class="primary">条件を保存</button> <button id="ruleReset">この月を基本条件に戻す</button>
 </details>
 <p id="overview"></p>
-<p>各棟に早番・遅番を各1名ずつ配置します。最大2連勤。前月末は前月の保存案を参照します。</p>
+<p>各棟に早番・遅番を各1名ずつ配置します。B棟の遅番は日・月・木曜の夜に出勤する場合のみ実働8時間です（通常は6時間）。最大2連勤。前月末は前月の保存案を参照します。</p>
 <p>有給の時間算定は保留中です。備考・日勤との重複は個別に確認してください。</p>
 <button id="make" class="primary">仮案を自動作成</button> <button id="storePlan">仮案を保存</button>
 <p id="planNote" role="status"></p>
@@ -146,8 +146,16 @@ $('get').onclick=()=>task(async()=>{
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('invite').value);say('案内リンクをコピーしました。')}catch{$('invite').select();say('選択されたリンクをコピーしてください。')}}
 $('hide').onclick=hide
 window.addEventListener('pagehide',clear)
-const shifts=['早番','遅番'],hours=[8,6]
-function inspect(staff,plan){
+const shifts=['早番','遅番']
+// d is the zero-based start day. Slots are A early/late, B early/late, C early/late.
+function shiftHours(month,d,k){
+ if(k%2===0)return 8
+ if(k!==3)return 6
+ const first=new Date(month+'-01T00:00:00Z').getUTCDay()
+ if(!Number.isInteger(first))throw Error('対象月を再読み込みしてください。')
+ return [0,1,4].includes((first+d)%7)?8:6
+}
+function inspect(staff,plan,month){
  const problems=[],worked=staff.map(()=>0),count=staff.map(()=>0),runs=staff.map(p=>p.prev),paid=staff.map(p=>p.days.filter(x=>x==='有').length)
  plan.forEach((row,d)=>{
   if(row.length!==6)throw Error('配置枠が不正です')
@@ -159,7 +167,7 @@ function inspect(staff,plan){
    if(seen.has(id))problems.push(slot+' 重複')
    seen.add(id)
    if(!['両',shifts[k%2]].includes(p.days[d]))problems.push(slot+' 勤務不可')
-   worked[id]+=hours[k%2];count[id]++
+   worked[id]+=shiftHours(month,d,k);count[id]++
   })
   staff.forEach((p,i)=>{
    runs[i]=seen.has(i)?runs[i]+1:0
@@ -175,7 +183,7 @@ function inspect(staff,plan){
  })
  return {worked,count,problems,status,paid,deficit}
 }
-function build(staff){
+function build(staff,month){
  const n=staff[0].days.length
  for(const p of staff)if(p.days.length!==n||![0,1,2].includes(p.prev)||[p.min,p.max].some(v=>v!=null&&(!Number.isFinite(v)||v<0))||(p.min??0)>(p.max??Infinity))throw Error('勤務条件を確認してください')
  let best,score=Infinity,seed=711
@@ -187,10 +195,10 @@ function build(staff){
     const gap=Math.max(0,(p.min??0)-worked[i])
     return worked[i]*0.4+run[i]*4-gap*2+rnd()*25
    })
-   const choices=[0,1].map(t=>staff.map((p,i)=>i).filter(i=>run[i]<2&&['両',shifts[t]].includes(staff[i].days[d])&&worked[i]+hours[t]<=(staff[i].max??Infinity)).sort((a,b)=>rank[a]-rank[b]))
+   const choices=Array.from({length:6},(_,k)=>staff.map((p,i)=>i).filter(i=>run[i]<2&&['両',shifts[k%2]].includes(staff[i].days[d])&&worked[i]+shiftHours(month,d,k)<=(staff[i].max??Infinity)).sort((a,b)=>rank[a]-rank[b]))
    const row=Array(6).fill(null),used=new Map()
    function match(k,seen){
-    for(const i of choices[k%2]){
+    for(const i of choices[k]){
      if(seen.has(i))continue
      seen.add(i)
      if(!used.has(i)||match(used.get(i),seen)){
@@ -201,11 +209,11 @@ function build(staff){
    }
    const first=choices[0].length<=choices[1].length?0:1
    for(const k of [0,2,4,1,3,5])match(k^first,new Set())
-   row.forEach((i,k)=>{if(i!==null)worked[i]+=hours[k%2]})
+   row.forEach((i,k)=>{if(i!==null)worked[i]+=shiftHours(month,d,k)})
    staff.forEach((p,i)=>run[i]=used.has(i)?run[i]+1:0)
    plan.push(row)
   }
-  const audit=inspect(staff,plan)
+  const audit=inspect(staff,plan,month)
   const loss=plan.flat().filter(x=>x===null).length*100000+audit.deficit
   if(loss<score){best={plan,...audit};score=loss}
   if(score===0)break
@@ -259,7 +267,7 @@ function planDraw(){
  $('planNote').textContent=draft?'仮案・未保存です。確認後に「仮案を保存」を押してください。':saved?(old?'希望・時間条件・前月の内容に変更があります。旧案は閲覧専用です。再作成してください。':'保存済みの仮案です。')+' 保存日時 '+new Date(saved.at).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo'}):'この月の保存案はありません。'
  const box=$('planResult');box.replaceChildren()
  if(!plan)return
- const a=inspect(staff,plan),slots=plan.length*6,empty=plan.flat().filter(x=>x===null).length
+ const month=show.month||state.m,a=inspect(staff,plan,month),slots=plan.length*6,empty=plan.flat().filter(x=>x===null).length
  box.append(text('h3','配置 '+(slots-empty)+'／'+slots+'枠　不足 '+empty+'枠'))
  if(a.problems.length){
   const list=text('details','');list.append(text('summary','要確認 '+a.problems.length+'件（不足・勤務条件）'),text('p',a.problems.join('\n')));box.append(list)
@@ -275,11 +283,11 @@ function planDraw(){
  if(!old)box.append(text('p','各枠の候補から変更できます。勤務を外す場合は「不足」を選択してください。変更後は保存が必要です。'))
  table(['開始日',...['A','B','C'].flatMap(x=>shifts.map(t=>x+'棟 '+t))],plan.map((row,d)=>[(d+1)+'日',...row.map((i,k)=>{
   if(old)return staff[i]?.name||'不足'
-  const sel=text('select','');sel.setAttribute('aria-label',(d+1)+'日 '+'ABC'[k>>1]+'棟 '+shifts[k%2])
+  const sel=text('select','');sel.setAttribute('aria-label',(d+1)+'日 '+'ABC'[k>>1]+'棟 '+shifts[k%2]+' 実働'+shiftHours(month,d,k)+'時間')
   sel.add(new Option('不足',''))
   staff.forEach((p,j)=>{
    if(j===i||(['両',shifts[k%2]].includes(p.days[d])&&!row.includes(j)&&
-     a.worked[j]+hours[k%2]<=(p.max??Infinity)&&canCover(j,d)))sel.add(new Option(p.name,String(j)))
+     a.worked[j]+shiftHours(month,d,k)<=(p.max??Infinity)&&canCover(j,d)))sel.add(new Option(p.name,String(j)))
   })
   function canCover(j,d){
    let n=staff[j].prev
@@ -335,7 +343,7 @@ $('make').onclick=()=>task(async()=>{
  if(!leavePlan()){say('作成を取り消しました。');return}
  const r=await planCall('view')
  if(!r.source.people.some(p=>p.prefs))throw Error('提出済みの希望がありません。')
- const result=build(planningStaff(r.source))
+ const result=build(planningStaff(r.source),r.source.month||state.m)
  acceptPlan(r);draft=result.plan;planDraw();say('仮案を作成しました。保存前に不足と勤務条件をご確認ください。')
 })
 $('storePlan').onclick=()=>task(async()=>{

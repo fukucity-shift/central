@@ -79,7 +79,7 @@ const b=page('admin',async(url,o)=>{
    savedPlan={grid:p.payload.grid,source:p.payload.source,revision:crypto.randomUUID(),at:new Date().toISOString(),stale:false}
   }
   if(p.op==='month'){people[1].override=[null,40];people[1].high=40;if(savedPlan)savedPlan.stale=true}
-  return Response.json({source:{people,length:31},saved:savedPlan})
+  return Response.json({source:{people,length:31,month:'2027-01'},saved:savedPlan})
  }
  return Response.json({people,months:[],open:false})
 }).el
@@ -89,7 +89,7 @@ await b.make.onclick();assert.equal(b.storePlan.disabled,false);await b.storePla
 assert.equal(savedPlan.grid.flat().filter(Boolean).length,186)
 assert(!savedPlan.grid[0].includes(people[0].id));assert(!savedPlan.grid[1].includes(people[2].id))
 assert(!savedPlan.grid.flat().includes(people[18].id))
-assert(savedPlan.grid.flat().reduce((n,x,k)=>n+(x===people[1].id?(k%2?6:8):0),0)<=48)
+assert(savedPlan.grid.flat().reduce((n,x,k)=>n+(x===people[1].id?(k%2 && !(k%6===3 && [0,1,4].includes((5+Math.floor(k/6))%7))?6:8):0),0)<=48)
 await b.openPlan.onclick();assert.match(b.planNote.textContent,/保存済み/)
 b.member.value=people[1].id;b.scope.value='month';b.member.onchange()
 b.high.value='40';await b.ruleSave.onclick();assert.match(b.planNote.textContent,/閲覧専用/)
@@ -99,7 +99,7 @@ console.log('PASS planning, carry, limits, paid leave, missing worker, save, res
 const engine=fs.readFileSync(new URL('../night/admin.html',import.meta.url),'utf8').split('const shifts=')[1].split('let planning=')[0]
 vm.runInNewContext('const shifts='+engine+`
  const roster=planningStaff({length:28,people:[{name:'test',prefs:{1:'E',2:'L'},high:14}]})
- const result=build(roster)
+ const result=build(roster,'2027-02')
  assert.equal(result.worked[0],14)
  assert.equal(result.plan[0][0],0)
  assert.equal(result.plan[1][1],0)
@@ -107,3 +107,22 @@ vm.runInNewContext('const shifts='+engine+`
  assert(result.problems.includes('2日 A棟 早番 不足'))
 `,{assert})
 console.log('PASS early/late labels and shift-hour totals')
+
+vm.runInNewContext('const shifts='+engine+`
+ const month='2027-01' // starts on Friday
+ for(let d=0;d<31;d++){
+  const extended=[2,3,6].includes(d%7)
+  const expected=extended?8:6
+  assert.deepEqual([0,1,2,3,4,5].map(k=>shiftHours(month,d,k)),[8,6,8,expected,8,6])
+  const staff=planningStaff({length:31,people:[6,6,8].map(high=>({prefs:{[d+1]:'L'},high}))})
+  const result=build(staff,month)
+  assert.equal(result.worked.reduce((a,b)=>a+b),12+expected)
+  if(extended)assert.equal(result.plan[d][3],2)
+  const manual=Array.from({length:31},()=>Array(6).fill(null))
+  manual[d][3]=0
+  assert.equal(inspect(staff,manual,month).problems.some(x=>x.includes('上限超過')),extended)
+ }
+ assert.equal(shiftHours('2024-02',28,3),8)
+ assert.equal(shiftHours('2027-02',0,3),8)
+`,{assert})
+console.log('PASS B late on Sun/Mon/Thu, limits, manual edits, leap day and month boundary')
