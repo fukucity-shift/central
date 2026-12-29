@@ -1,5 +1,5 @@
 <!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline' 'self'; connect-src https://onjghqboxbceaktuiryr.supabase.co; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'unsafe-inline' 'self'; connect-src https://onjghqboxbceaktuiryr.supabase.co; base-uri 'none'; form-action 'none'">
 <title>セントラル｜夜勤管理</title>
 <style>
 *{box-sizing:border-box}body{background:#eff4f7;font:16px/1.6 system-ui,sans-serif;color:#173047;margin:0}main{max-width:800px;margin:auto;padding:16px}
@@ -47,7 +47,7 @@ main>header small{font-size:14px;letter-spacing:1px;color:#b4eee5}
 #proxyDialog [data-value="X"]{background:#e8e0ff}
 #proxyDialog [aria-pressed=true]{outline:2px solid #174e60}
 </style>
-<script defer src="./v15-format.js?v=f8a7b5deecb7" integrity="sha384-+Ke13uy32or43LtbusaADMvbFn87mI3eH/ElK6J4n5LaMcPWcblX4TGO+8vzayS7"></script></head><body><main>
+<script defer src="./v15-format.js?v=f8a7b5deecb7" integrity="sha384-+Ke13uy32or43LtbusaADMvbFn87mI3eH/ElK6J4n5LaMcPWcblX4TGO+8vzayS7"></script><link rel="stylesheet" href="../admin-ui.css?v=7c6ac1579d9e" integrity="sha384-fGrBV52eiSLW7/bQAQHHw3vYhYYkAhJmCwdJ8TlR5cPIm3iY0u9aorrgMjg/4DVN"></head><body><main>
 <header><small>セントラル　／　管理者専用</small><h1>夜勤シフト管理</h1></header>
 <p id="feedback" role="status"></p>
 <section id="login"><h2>管理者ログイン</h2><p class="intro">日勤・夜勤共通の管理者アカウントを使用します。</p>
@@ -57,10 +57,12 @@ main>header small{font-size:14px;letter-spacing:1px;color:#b4eee5}
 <label><input type="checkbox" id="keepLogin" autocomplete="off">ログイン状態を保持する</label>
 <p>自分専用の端末でのみ選択してください。ログアウトすると両方の記憶を解除します。</p>
 </div><button class="primary">ログイン</button></form></section>
-<div id="panel" hidden><section><button id="logout">ログアウト</button><h2>受付状況</h2>
-<label for="month">対象月</label><input type="month" min="2000-01" max="2099-12" id="month"><button type="button" id="proxyOpen">希望を代理入力</button>
-<p id="status"></p><button id="toggle" class="primary">受付開始</button> <button id="refresh">再読み込み</button><p id="opened"></p>
-</section><section><h2>夜勤の自動作成</h2>
+<div id="panel" class="workspace" hidden><nav class="jump" aria-label="管理メニュー">
+<a href="#reception">受付状況</a><a href="#schedule">シフト作成</a><a href="#requests">提出状況</a><a href="#members">職員・PIN設定</a>
+<button id="logout" class="secondary">ログアウト</button></nav>
+<section class="block" id="reception"><h2>受付状況</h2><div class="controls"><label for="month">対象月</label><input type="month" min="2000-01" max="2099-12" id="month"><button type="button" id="proxyOpen">希望を代理入力</button>
+<button id="refresh">再読み込み</button></div><p id="status"></p><button id="toggle" class="primary">受付開始</button><p id="opened"></p>
+</section><section class="block" id="schedule"><h2>シフト作成</h2>
 <p>上で選んだ月の提出済み希望を使います。未提出・空欄・有給の日には配置しません。</p>
 <button id="openPlan" class="primary">時間条件・夜勤案を開く</button>
 <div id="planner" hidden>
@@ -77,20 +79,21 @@ main>header small{font-size:14px;letter-spacing:1px;color:#b4eee5}
 <p id="overview"></p>
 <p>各棟に早番・遅番を各1名ずつ配置します。連勤時は前日と違う棟を優先し、各職員の棟別回数を調整します。B棟の遅番は日・月・木曜の夜に出勤する場合のみ実働8時間です（通常は6時間）。最大2連勤。前月末は前月の保存案を参照します。</p>
 <p>有給の時間算定は保留中です。備考・日勤との重複は個別に確認してください。</p>
-<button id="make" class="primary">仮案を自動作成</button> <button id="storePlan">仮案を保存</button>
-<button id="confirmPlan">勤務表を確定する</button> <button id="excelPlan" class="primary">Excel出力</button> <button id="simplePlan">簡易Excel出力</button>
-<p>保存後に「Excel出力」で従来の勤務表（v15書式）に反映できます。「簡易Excel出力」では不足人数も確認できます。</p>
+<div class="actions"><button id="make" class="primary">仮案を自動作成</button> <button id="storePlan">仮案を保存</button>
+<button id="confirmPlan">勤務表を確定する</button> <button id="excelPlan" class="primary">Excel出力</button> <button id="simplePlan" hidden>簡易Excel出力</button></div>
+<p>保存後に「Excel出力」で従来の勤務表（v15書式）に反映できます。</p>
 <p id="planNote" role="status"></p>
 <div id="planResult"></div>
 </div></section>
-<section><h2>職員のPIN設定</h2>
+<section class="block" id="requests"><h2>職員別の提出状況</h2><p>提出済みの職員名を押すと希望と備考を確認できます。空欄は出勤不可です。</p><div id="list"></div></section>
+<section class="block" id="members"><h2>職員・PIN設定</h2>
 <p id="progress"></p><label for="person">職員名</label><select id="person"></select><p id="pinInfo"></p>
 <form id="pins" hidden><label for="pin">新しいPIN（数字4桁）</label><input id="pin" type="password" inputmode="numeric" required maxlength="4" pattern="[0-9]{4}" autocomplete="new-password">
 <label for="again">確認用にもう一度入力</label><input id="again" type="password" inputmode="numeric" required maxlength="4" pattern="[0-9]{4}" autocomplete="new-password">
 <button class="primary">PINを設定する</button></form></section>
-<section><h2>職員用の案内リンク</h2><p>PINを設定した職員にのみ共有してください。夜勤用の氏名一覧が表示されます。</p>
+<section class="block"><h2>職員用の案内リンク</h2><p>PINを設定した職員にのみ共有してください。夜勤用の氏名一覧が表示されます。</p>
 <button id="get">案内リンクを表示</button><div id="linkBox" hidden><input aria-label="夜勤職員用リンク" id="invite" readonly><button id="copy">コピー</button> <button id="hide">非表示</button></div></section>
-<section><h2>職員別の提出状況</h2><p>提出済みの職員名を押すと希望と備考を確認できます。空欄は出勤不可です。</p><div id="list"></div></section>
+
 </div></main><dialog id="proxyDialog" aria-labelledby="proxyTitle">
 <div class="proxyBar"><h2 id="proxyTitle"></h2><button type="button" id="proxyClose">閉じる</button></div>
 <div id="proxyBody">
@@ -502,7 +505,7 @@ function v15Book(saved){
  const fmt=globalThis.nightV15
  if(!fmt)throw Error('勤務表の書式を取得できません。画面を再読み込みしてください。')
  const count=staff.length,split=count<=10?count:Math.ceil(count/2),pages=count>split?2:1
- if(!count||count>24)throw Error('この書式では最大24名です。簡易Excelをお使いください。')
+ if(!count||count>24)throw Error('この書式では最大24名です。職員数を確認してください。')
  const [year,m]=month.split('-').map(Number),n=plan.length
  if(n!==new Date(Date.UTC(year,m,0)).getUTCDate())throw Error('対象月の日数を確認してください。')
  const serial=Date.UTC(year,m-1,1)/86400000+25569

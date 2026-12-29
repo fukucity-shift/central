@@ -1,0 +1,55 @@
+/* Shared signed-in administration screens */
+body:has(.workspace:not([hidden])){background:#edf2f5;color:#183047;font:16px/1.55 system-ui,sans-serif}
+body main:has(.workspace:not([hidden])){max-width:1600px;padding:16px;margin:auto}
+main:has(.workspace:not([hidden]))>header{margin:0;padding:18px 22px;border-radius:14px 14px 0 0}
+main:has(.workspace:not([hidden]))>header h1{font-size:24px;margin:3px 0 0}
+main:has(.workspace:not([hidden]))>:is(#message,#feedback):not(:empty){position:sticky;top:0;z-index:8;margin:0;padding:10px 20px;border-radius:0;background:#dff3ed;color:#13594a;overflow-wrap:anywhere}
+main:has(.workspace:not([hidden]))>:is(#message,#feedback).err{background:#ffebe8;color:#912817}
+#dashboard.workspace,#panel.workspace{padding:0;background:transparent;border:0;margin:0;min-width:0}
+.workspace .jump,.workspace .block{padding:20px;background:white;border:1px solid #d3e0e7;border-radius:12px;margin:0 0 14px;scroll-margin:76px}
+.workspace .jump,.workspace .controls,.workspace .actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.workspace .jump{border-radius:0 0 14px 14px;padding:10px 16px;gap:6px}
+.workspace .jump a{padding:9px 14px;border-radius:8px;color:#17455f;text-decoration:none;font-weight:650}
+.workspace .jump a:hover,.workspace .jump a:focus-visible{background:#e1f2ef;color:#10594f}
+.workspace #logout{margin:0 0 0 auto;float:none}
+.workspace .block>h2,#dashboard .block>h2{font-size:20px;line-height:1.4;margin:0 0 14px;border-left:4px solid #138075;padding-left:10px}
+.workspace h3,#dashboard h3{font-size:18px;margin:14px 0 8px}
+.workspace p{margin:10px 0;overflow-wrap:anywhere}
+.workspace .controls label{margin:0}
+.workspace .controls :is(#detailMonth,#month){max-width:230px;min-height:44px;padding:9px 12px;margin:0}
+.workspace :is(input,select):not(table *,#limits *,#dutyOptions *){max-width:min(100%,640px);font-size:16px;border:1px solid #afc2cf;border-radius:8px;padding:10px}
+.workspace button,.workspace #proxyOpen{font:600 16px/1.4 system-ui,sans-serif;border:1px solid #a7bdca;background:white;color:#18465c;border-radius:8px;padding:10px 15px;min-height:44px;margin:6px 0;cursor:pointer}
+.workspace :is(button.primary,#proxyOpen,#makePlan,#dayPrint,#staffForm button,#pinForm button,#retryRoster){background:#116b62;color:white;border-color:#116b62}
+.workspace button:disabled{opacity:.55;cursor:default}
+.workspace button:enabled:hover{filter:brightness(.94)}
+.workspace :focus-visible{outline:3px solid #268998;outline-offset:2px}
+.workspace .controls button,.workspace .controls #proxyOpen,.workspace .actions button{margin:0}
+.workspace #status,.workspace #detailSummary{color:#234c64;background:#edf5f9;padding:12px;border-radius:8px;margin:14px 0 8px}
+.workspace details{margin:8px 0;border-top:1px solid #dbe6ec}
+.workspace summary{font-weight:600;color:#194760;padding:10px 0;cursor:pointer}
+.workspace #planner{background:#f4f8fa;border:1px solid #d2e3e8;border-radius:10px;padding:14px;margin-top:12px}
+.workspace #rosterPanel{justify-content:flex-start;gap:8px;background:white}
+.workspace .actions{margin:12px 0}
+.workspace .actions #planTitle{margin:0 auto 0 0}
+.workspace table{font-size:16px}
+.workspace .planGrid{max-height:70vh;border:1px solid #c7d6de}
+.workspace .planGrid th{color:white;background:#183e54}
+.workspace .planGrid select{font-size:16px}
+.workspace .planGrid select[aria-label*="早番"]:not(.unfilled){background:#dff4ef}
+.workspace .planGrid select[aria-label*="遅番"]:not(.unfilled){background:#fff0d6}
+.workspace .scroller{overflow:auto}
+@media(max-width:700px){
+ body main:has(.workspace:not([hidden])){padding:8px}
+ .workspace .jump,.workspace .block,.workspace #planner{padding:10px}
+ .workspace .jump a{padding:8px;font-size:14px}
+ .workspace .controls :is(#month,#detailMonth){max-width:none;flex:1 1 65%;min-width:0}
+ .workspace .controls button,.workspace .controls #proxyOpen{flex:1}
+ .workspace .controls button,.workspace .controls #proxyOpen,.workspace .actions button{padding:9px;font-size:15px}
+ .workspace #rosterPanel>div{min-width:0!important;flex-basis:100%!important}
+ .workspace #limits label{flex-wrap:wrap}
+}
+.workspace .copyBox{background:white;border:1px solid #c7d6de;border-radius:10px;padding:14px;margin:12px 0}
+#dashboard .copyBox h3{margin:0}
+.workspace .copyBox #template{flex:1 1 270px;min-width:0;max-width:520px}
+.workspace .copyBox .actions{margin:8px 0 0}
+#autoExportStatus:empty{display:none}
