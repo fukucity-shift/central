@@ -29,7 +29,7 @@ class E{
 function page(name,fetch){
  const h=fs.readFileSync(new URL('../night/'+name+'.html',import.meta.url),'utf8')
  const el=Object.fromEntries([...h.matchAll(/id="([^"]+)"/g)].map(m=>[m[1],new E('div')]))
- const ctx={document:{getElementById:k=>el[k],createElement:t=>new E(t),querySelectorAll:()=>[]},fetch,location:{hash:'',href:origin+'/central/night/admin.html'},localStorage:{getItem(){},setItem(){}},sessionStorage:{getItem(){},setItem(){}},Option:function(t,v){this.value=v},confirm:()=>true,URLSearchParams,URL,AbortSignal,addEventListener(){}}
+ const ctx={Blob,TextEncoder,TextDecoder,document:{getElementById:k=>el[k],createElement:t=>new E(t),querySelectorAll:()=>[]},fetch,location:{hash:'',href:origin+'/central/night/admin.html'},localStorage:{getItem(){},setItem(){}},sessionStorage:{getItem(){},setItem(){}},Option:function(t,v){this.value=v},confirm:()=>true,URLSearchParams,URL,AbortSignal,addEventListener(){}}
  ctx.window=ctx;vm.createContext(ctx);vm.runInContext(h.split('<script>')[1].split('</script>')[0]+';window.testing='+ (name==='index'?'{connect}':'{load}'),ctx)
  return {el,ctx}
 }
@@ -70,10 +70,15 @@ const people=Array.from({length:19},(_,i)=>({name:'職員'+i,id:crypto.randomUUI
  base:i===1?[null,48]:null,override:null,low:null,high:i===1?48:null,
  prefs:i===18?null:Object.fromEntries(Array.from({length:31},(_,d)=>[d+1,i===2&&d===1?'有':'Y']))}))
 let conflict=false
-const b=page('admin',async(url,o)=>{
+const adminPage=page('admin',async(url,o)=>{
  const p=JSON.parse(o.body)
  if(url.includes('/token?'))return Response.json({access_token:'test'})
  if(url.includes('_plan')){
+  if(['confirm','unlock'].includes(p.op)){
+   assert.equal(p.payload.revision,savedPlan.revision)
+   assert.equal(p.payload.ack,true)
+   savedPlan={...savedPlan,confirmed:p.op==='confirm'?new Date().toISOString():null,revision:crypto.randomUUID()}
+  }
   if(p.op==='save'){
    if(conflict)return Response.json({conflict:true})
    savedPlan={grid:p.payload.grid,source:p.payload.source,revision:crypto.randomUUID(),at:new Date().toISOString(),stale:false}
@@ -82,7 +87,8 @@ const b=page('admin',async(url,o)=>{
   return Response.json({source:{people,length:31,month:'2027-01'},saved:savedPlan})
  }
  return Response.json({people,months:[],open:false})
-}).el
+})
+const b=adminPage.el
 b.auth.onsubmit({preventDefault(){}});await tick()
 await b.openPlan.onclick();assert(!b.planner.hidden);assert.match(b.overview.textContent,/未提出：職員18/)
 await b.make.onclick();assert.equal(b.storePlan.disabled,false);await b.storePlan.onclick()
@@ -91,6 +97,20 @@ assert(!savedPlan.grid[0].includes(people[0].id));assert(!savedPlan.grid[1].incl
 assert(!savedPlan.grid.flat().includes(people[18].id))
 assert(savedPlan.grid.flat().reduce((n,x,k)=>n+(x===people[1].id?(k%2 && !(k%6===3 && [0,1,4].includes((5+Math.floor(k/6))%7))?6:8):0),0)<=48)
 await b.openPlan.onclick();assert.match(b.planNote.textContent,/保存済み/)
+assert(!b.excelPlan.disabled)
+adminPage.ctx.confirm=()=>false
+await b.confirmPlan.onclick();assert(!savedPlan.confirmed)
+adminPage.ctx.confirm=()=>true
+await b.confirmPlan.onclick()
+assert(savedPlan.confirmed&&b.make.disabled&&b.storePlan.disabled&&b.ruleSave.disabled)
+assert(!b.excelPlan.disabled)
+await b.openPlan.onclick();assert.match(b.planNote.textContent,/確定済み/)
+savedPlan.stale=true
+await b.openPlan.onclick();assert(!b.excelPlan.disabled)
+await b.confirmPlan.onclick();assert(!savedPlan.confirmed&&b.excelPlan.disabled&&b.confirmPlan.disabled)
+assert(!b.make.disabled)
+savedPlan.stale=false
+await b.openPlan.onclick()
 b.member.value=people[1].id;b.scope.value='month';b.member.onchange()
 b.high.value='40';await b.ruleSave.onclick();assert.match(b.planNote.textContent,/閲覧専用/)
 await b.make.onclick();conflict=true;await b.storePlan.onclick();assert.match(b.feedback.textContent,/未保存/)
@@ -126,3 +146,19 @@ vm.runInNewContext('const shifts='+engine+`
  assert.equal(shiftHours('2027-02',0,3),8)
 `,{assert})
 console.log('PASS B late on Sun/Mon/Thu, limits, manual edits, leap day and month boundary')
+
+for(const length of [28,29,30,31]){
+ const month=({28:'2027-02',29:'2024-02',30:'2027-04',31:'2027-01'})[length]
+ const grid=Array.from({length},()=>[people[0].id,people[1].id,null,people[3].id,null,null])
+ const source={month,length,people:people.map((p,i)=>({...p,name:i?p.name:'=A&B<1>'}))}
+ for(const confirmed of [null,'2027-01-01']){
+  const {filename,blob}=adminPage.ctx.nightBook({grid,source,confirmed})
+  assert(filename.includes(confirmed?'確定版':'仮案'))
+  const buf=Buffer.from(await blob.arrayBuffer())
+  assert.equal(buf.readUInt32LE(0),0x04034b50)
+  const xml=buf.toString()
+  for(const text of ['=A&amp;B&lt;1&gt;','勤務表2','22:00\n10:00','22:00\n8:00','18:45\n6:45','有給','orientation="landscape"',confirmed?'【確定版】':'【仮案】'])assert(xml.includes(text))
+  if(process.env.NIGHT_TEST_DIR)fs.writeFileSync(process.env.NIGHT_TEST_DIR+'/'+filename,buf)
+ }
+}
+console.log('PASS confirmation, cancellation, unlock, stale protection, 8 XLSX exports')

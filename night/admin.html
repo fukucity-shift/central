@@ -37,6 +37,8 @@ summary{cursor:pointer;padding:12px 0}details{border-top:1px solid #dbe6ec}detai
 <p>各棟に早番・遅番を各1名ずつ配置します。B棟の遅番は日・月・木曜の夜に出勤する場合のみ実働8時間です（通常は6時間）。最大2連勤。前月末は前月の保存案を参照します。</p>
 <p>有給の時間算定は保留中です。備考・日勤との重複は個別に確認してください。</p>
 <button id="make" class="primary">仮案を自動作成</button> <button id="storePlan">仮案を保存</button>
+<button id="confirmPlan">勤務表を確定する</button> <button id="excelPlan">Excel出力</button>
+<p>確定とExcel出力は保存後に利用できます。印刷は「ブック全体」を選択してください。</p>
 <p id="planNote" role="status"></p>
 <div id="planResult"></div>
 </div></section>
@@ -252,19 +254,23 @@ function showLimits(){
  $('limits').textContent='基本（最低～上限） '+fmt(p.base)+' ／ この月 '+(p.override?fmt(p.override):'基本を使用')
  const a=$('scope').value==='base'?p.base:(p.override||p.base)
  $('low').value=a?.[0]??'';$('high').value=a?.[1]??''
- $('ruleReset').disabled=!p.override
+ $('ruleReset').disabled=(!p.override||!!planning.saved?.confirmed)
 }
 function planDraw(){
- const {source,saved}=planning,old=!draft&&saved?.stale
- const show=old?saved.source:source,staff=planningStaff(show)
+ const {source,saved}=planning,locked=!!saved?.confirmed,old=!draft&&saved?.stale
+ const show=old||locked?saved.source:source,staff=planningStaff(show)
  const plan=draft||(saved?decodeRows(saved.grid,staff):null)
  const missing=(test)=>source.people.filter(test).map(p=>p.name).join('、')||'なし'
  $('overview').textContent=['提出済み '+source.people.filter(p=>p.prefs).length+'名 ／ '+source.people.length+'名',
  '未提出：'+missing(p=>!p.prefs),'時間条件が未確認：'+missing(p=>!p.override&&!p.base),
  '前月末未確認（当月のみ判定）：'+missing(p=>p.prefs&&p.tail===null)].join('\n')
- $('make').disabled=!source.people.some(p=>p.prefs)
+ $('confirmPlan').textContent=locked?'確定を解除する':'勤務表を確定する'
+ $('confirmPlan').disabled=!!draft||!saved||!!(old&&!locked)
+ $('excelPlan').disabled=$('confirmPlan').disabled
+ for(const id of ['low','high','ruleSave'])$(id).disabled=locked
+ $('make').disabled=locked||!source.people.some(p=>p.prefs)
  $('storePlan').disabled=!draft||!draft.some(r=>r.some(x=>x!==null))
- $('planNote').textContent=draft?'仮案・未保存です。確認後に「仮案を保存」を押してください。':saved?(old?'希望・時間条件・前月の内容に変更があります。旧案は閲覧専用です。再作成してください。':'保存済みの仮案です。')+' 保存日時 '+new Date(saved.at).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo'}):'この月の保存案はありません。'
+ $('planNote').textContent=locked?'確定済み・編集不可　'+new Date(saved.confirmed).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo'})+(old?'　条件変更あり。勤務表とExcelには確定時の内容を使用します。':''):draft?'仮案・未保存です。確認後に「仮案を保存」を押してください。':saved?(old?'希望・時間条件・前月の内容に変更があります。旧案は閲覧専用です。再作成してください。':'保存済みの仮案です。')+' 保存日時 '+new Date(saved.at).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo'}):'この月の保存案はありません。'
  const box=$('planResult');box.replaceChildren()
  if(!plan)return
  const month=show.month||state.m,a=inspect(staff,plan,month),slots=plan.length*6,empty=plan.flat().filter(x=>x===null).length
@@ -280,9 +286,9 @@ function planDraw(){
    }t.append(tr)
   }wrap.append(t);box.append(wrap)
  }
- if(!old)box.append(text('p','各枠の候補から変更できます。勤務を外す場合は「不足」を選択してください。変更後は保存が必要です。'))
+ if(!old&&!locked)box.append(text('p','各枠の候補から変更できます。勤務を外す場合は「不足」を選択してください。変更後は保存が必要です。'))
  table(['開始日',...['A','B','C'].flatMap(x=>shifts.map(t=>x+'棟 '+t))],plan.map((row,d)=>[(d+1)+'日',...row.map((i,k)=>{
-  if(old)return staff[i]?.name||'不足'
+  if(old||locked)return staff[i]?.name||'不足'
   const sel=text('select','');sel.setAttribute('aria-label',(d+1)+'日 '+'ABC'[k>>1]+'棟 '+shifts[k%2]+' 実働'+shiftHours(month,d,k)+'時間')
   sel.add(new Option('不足',''))
   staff.forEach((p,j)=>{
@@ -311,6 +317,7 @@ function planDraw(){
 async function planCall(op,extra={}){
  if(!state||state.m!==$('month').value)throw Error('対象月を再読み込みしてください。')
  const r=await request('/rest/v1/rpc/central_night_plan',{op,payload:{month:state.m,...extra}})
+ if(r.locked)throw Error('確定済みのため変更できません。「時間条件・夜勤案を開く」で読み直してください。')
  if(r.conflict)throw Error('別の画面で保存されたか、希望・条件が変更されました。今回の変更は未保存です。「時間条件・夜勤案を開く」で読み直してください。')
  return r
 }
@@ -324,7 +331,7 @@ function acceptPlan(r){
 }
 $('openPlan').onclick=()=>task(async()=>{
  if(!leavePlan()){say('現在の案を維持しました。');return}
- acceptPlan(await planCall('view'));say('最新の夜勤条件と仮案を読み込みました。')
+ acceptPlan(await planCall('view'));say('最新の夜勤条件と勤務表を読み込みました。')
 })
 $('scope').onchange=$('member').onchange=showLimits
 function rules(reset){return task(async()=>{
@@ -342,6 +349,7 @@ $('ruleReset').onclick=()=>rules(true)
 $('make').onclick=()=>task(async()=>{
  if(!leavePlan()){say('作成を取り消しました。');return}
  const r=await planCall('view')
+ if(r.saved?.confirmed){acceptPlan(r);say('確定済みのため再作成できません。');return}
  if(!r.source.people.some(p=>p.prefs))throw Error('提出済みの希望がありません。')
  const result=build(planningStaff(r.source),r.source.month||state.m)
  acceptPlan(r);draft=result.plan;planDraw();say('仮案を作成しました。保存前に不足と勤務条件をご確認ください。')
@@ -352,6 +360,88 @@ $('storePlan').onclick=()=>task(async()=>{
  const {source,saved}=planning
  acceptPlan(await planCall('save',{source,grid:encodeRows(draft,planningStaff(source)),revision:saved?.revision??null}))
  say('夜勤仮案を保存しました。')
+})
+const enc=new TextEncoder(),dec=new TextDecoder();const crcTable=Array.from({length:256},(_,n)=>{for(let j=0;j<8;j++)n=n&1?0xedb88320^(n>>>1):n>>>1;return n>>>0});function crc(a){let n=0xffffffff;for(let x of a)n=crcTable[(n^x)&255]^(n>>>8);return (n^0xffffffff)>>>0}
+function zip(files){let out=[],cd=[],pos=0,cs=0;function head(n){let a=new Uint8Array(n),v=new DataView(a.buffer);return [a,(o,x)=>v.setUint16(o,x,true),(o,x)=>v.setUint32(o,x,true)]}for(let [name,data] of files){let nm=enc.encode(name),c=crc(data),[h,w,d]=head(30);d(0,0x04034b50);w(4,20);w(6,2048);d(14,c);d(18,data.length);d(22,data.length);w(26,nm.length);out.push(h,nm,data);let [g,x,y]=head(46);y(0,0x02014b50);x(4,20);x(6,20);x(8,2048);y(16,c);y(20,data.length);y(24,data.length);x(28,nm.length);y(42,pos);cd.push(g,nm);cs+=46+nm.length;pos+=30+nm.length+data.length}let [e,w,d]=head(22);d(0,0x06054b50);w(8,files.size);w(10,files.size);d(12,cs);d(16,pos);return new Blob([...out,...cd,e],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})}
+// Produce self-contained A4 sheets. All text, including names, is literal inline text.
+function nightBook(saved){
+ const {source,grid,confirmed}=saved,month=source.month
+ const staff=planningStaff(source),plan=decodeRows(grid,staff),a=inspect(staff,plan,month)
+ const files=new Map(),put=(path,body)=>files.set(path,enc.encode('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'+body))
+ const main='http://schemas.openxmlformats.org/spreadsheetml/2006/main'
+ const rel='http://schemas.openxmlformats.org/officeDocument/2006/relationships'
+ const rels=items=>'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+items.map(([type,path],i)=>'<Relationship Id="rId'+(i+1)+'" Type="'+rel+'/'+type+'" Target="'+path+'"/>').join('')+'</Relationships>'
+ const col=n=>n>26?'A'+String.fromCharCode(38+n):String.fromCharCode(64+n)
+ const escape=v=>String(v).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g,'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+ const pages=Math.ceil(staff.length/10),sheets=Array.from({length:pages},(_,i)=>'勤務表'+(i+1))
+ const n=plan.length,last=col(n+3),first=new Date(month+'-01T00:00:00Z').getUTCDay()
+ const label=confirmed?'確定版':'仮案'
+ put('_rels/.rels',rels([['officeDocument','xl/workbook.xml']]))
+ put('xl/_rels/workbook.xml.rels',rels([...sheets.map((_,i)=>['worksheet','worksheets/sheet'+(i+1)+'.xml']),['styles','styles.xml']]))
+ const types=['workbook','styles',...sheets.map((_,i)=>'worksheets/sheet'+(i+1))]
+ put('[Content_Types].xml','<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>'+types.map((p,i)=>'<Override PartName="/xl/'+p+'.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.'+(['sheet.main','styles'][i]||'worksheet')+'+xml"/>').join('')+'</Types>')
+ put('xl/workbook.xml','<workbook xmlns="'+main+'" xmlns:r="'+rel+'"><sheets>'+sheets.map((name,i)=>'<sheet name="'+name+'" sheetId="'+(i+1)+'" r:id="rId'+(i+1)+'"/>').join('')+'</sheets></workbook>')
+ const fonts=[[10,'17324D'],[16,'FFFFFF',1],[10,'FFFFFF',1],[10,'193753',1],[10,'AB2631',1],[10,'17538B',1]]
+ const colors=['18415C','29627A','EBF2F7','FCE6E5','E2F0FF','DDF3EC','FFECC3','EAE5FD','FFF5DA']
+ const styles=[[0,0],[1,2],[2,3],[3,4],[4,5],[5,6],[3,7],[3,8],[3,9],[3,10],[0,4],[0,0]]
+ put('xl/styles.xml','<styleSheet xmlns="'+main+'"><fonts count="'+fonts.length+'">'+fonts.map(([size,color,b])=>'<font>'+(b?'<b/>':'')+'<sz val="'+size+'"/><color rgb="FF'+color+'"/><name val="Yu Gothic"/></font>').join('')+'</fonts><fills count="'+(colors.length+2)+'"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>'+colors.map(c=>'<fill><patternFill patternType="solid"><fgColor rgb="FF'+c+'"/><bgColor indexed="64"/></patternFill></fill>').join('')+'</fills><borders count="2"><border/><border>'+['left','right','top','bottom'].map(side=>'<'+side+' style="thin"><color rgb="FFB4C6D4"/></'+side+'>').join('')+'</border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="'+styles.length+'">'+styles.map(([font,fill],i)=>'<xf numFmtId="0" xfId="0" fontId="'+font+'" fillId="'+fill+'" borderId="'+(i?1:0)+'" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" '+(i===3?'shrinkToFit="1"':'wrapText="1"')+'/></xf>').join('')+'</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>')
+ sheets.forEach((name,page)=>{
+  let data='',r=0
+  const merges=[]
+  function row(height,cells){
+   r++
+   data+='<row r="'+r+'" ht="'+height+'" customHeight="1">'+cells.map(([v,s],j)=>{
+    const tag='<c r="'+col(j+1)+r+'" s="'+s+'"'
+    return typeof v==='number'?tag+'><v>'+v+'</v></c>':tag+' t="inlineStr"><is><t>'+escape(v)+'</t></is></c>'
+   }).join('')+'</row>'
+  }
+  function banner(v,s,h){row(h,[[v,s]]);merges.push('A'+r+':'+last+r)}
+  banner('セントラル　夜勤勤務表　'+month+'　【'+label+'】　'+(page+1)+' / '+pages,1,30)
+  const dayCells=fn=>plan.map((_,d)=>{const w=(first+d)%7;return [fn(d,w),w===0?4:w===6?5:3]})
+  row(18,[['職員',2],...dayCells(d=>d+1),['回数',2],['実働',2]])
+  row(17,[['開始日',2],...dayCells((d,w)=>'日月火水木金土'[w]),['回',2],['時間',2]])
+  for(let i=10*page;i<Math.min(staff.length,10*page+10);i++){
+   const p=staff[i],blocks=[],times=[]
+   plan.forEach((slots,d)=>{
+    const k=slots.indexOf(i),paid=p.days[d]==='有'
+    blocks.push(k<0?['',paid?9:10]:['ABC'[k>>1]+'棟',6+(k>>1)])
+    times.push(k<0?[paid?'有給':'',paid?9:11]:[k%2?'22:00\n'+(shiftHours(month,d,k)===8?'10:00':'8:00'):'18:45\n6:45',11])
+   })
+   row(16,[[p.name,3],...blocks,[a.count[i],3],[a.worked[i],3]])
+   row(30,[['',3],...times,['',3],['',3]])
+   for(const c of ['A',col(n+2),last])merges.push(c+(r-1)+':'+c+r)
+  }
+  row(19,[['全棟の不足人数',2],...plan.map(slots=>{const num=slots.filter(i=>i===null).length;return [num||'',num?4:10]}),['計',2],[plan.flat().filter(i=>i===null).length,3]])
+  banner('時刻は上が出勤、下が翌日の退勤です。B棟の遅番は日・月・木曜開始のみ翌10時まで。実働時間に有給は含みません。',9,21)
+  put('xl/worksheets/sheet'+(page+1)+'.xml','<worksheet xmlns="'+main+'"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0" showGridLines="0"><pane xSplit="1" ySplit="3" topLeftCell="B4" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="1" width="18" customWidth="1"/><col min="2" max="'+(n+1)+'" width="6.6" customWidth="1"/><col min="'+(n+2)+'" max="'+(n+3)+'" width="7" customWidth="1"/></cols><sheetData>'+data+'</sheetData><mergeCells count="'+merges.length+'">'+merges.map(ref=>'<mergeCell ref="'+ref+'"/>').join('')+'</mergeCells><printOptions horizontalCentered="1"/><pageMargins left="0.25" right="0.25" top="0.35" bottom="0.35" header="0.12" footer="0.12"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="1"/></worksheet>')
+ })
+ return {blob:zip(files),filename:'セントラル夜勤_'+month+'_'+label+'.xlsx'}
+}
+$('confirmPlan').onclick=()=>task(async()=>{
+ const {saved}=planning
+ if(!saved||draft||(!saved.confirmed&&saved.stale))throw Error('最新の仮案を保存してください。')
+ const unlock=!!saved.confirmed
+ const staff=planningStaff(saved.source),plan=decodeRows(saved.grid,staff)
+ const a=inspect(staff,plan,state.m)
+ const msg=unlock?'確定を解除し、保存済みの仮案に戻しますか？'+(saved.stale?'\n条件が変わったため、解除後は再作成が必要です。':''):
+  '要確認 '+a.problems.length+'件（うち不足 '+plan.flat().filter(v=>v===null).length+'枠）\n'+$('overview').textContent+
+  '\n有給の時間は未加算です。希望受付の状態は変わりません。\n内容を確認し、解除するまで勤務表をロックしますか？'
+ if(!confirm(state.m+' 夜勤勤務表\n'+msg)){say('変更しませんでした。');return}
+ const r=await planCall(unlock?'unlock':'confirm',{revision:saved.revision,ack:true})
+ acceptPlan(r);say(unlock?'確定を解除しました。':'夜勤勤務表を確定しました。')
+})
+$('excelPlan').onclick=()=>task(async()=>{
+ if(draft||!planning.saved)throw Error('仮案を保存してください。')
+ const revision=planning.saved.revision,r=await planCall('view')
+ acceptPlan(r)
+ if(r.saved?.revision!==revision)throw Error('勤務表が更新されました。内容を確認してからもう一度出力してください。')
+ if(r.saved.stale&&!r.saved.confirmed)throw Error('条件が変更されました。仮案を再作成してください。')
+ const {blob,filename}=nightBook(r.saved)
+ const link=document.createElement('a')
+ link.download=filename;link.href=URL.createObjectURL(blob)
+ document.body.append(link);link.click();link.remove()
+ setTimeout(()=>URL.revokeObjectURL(link.href),60000)
+ say('Excelを出力しました。印刷時は「ブック全体」を選択してください。')
 })
 window.addEventListener('beforeunload',e=>{if(planDirty()){e.preventDefault();e.returnValue=''}})
 </script></body></html>
