@@ -145,7 +145,12 @@ main>header small{font-size:14px;letter-spacing:1px;color:#b4eee5}
 </section>
 <section class="block" id="requests"><h2>職員別の提出状況</h2><div style="overflow-x:auto"><table><thead><tr><th>職員</th><th>提出状況</th><th>提出日時（日本時間）</th></tr></thead><tbody id="detailStaff"></tbody></table></div><label for="detailPerson">希望内容を確認する職員</label><div class="wishNav"><select id="detailPerson"></select><button class="secondary" type="button" id="prevPerson">前の職員</button><button class="secondary" type="button" id="nextPerson">次の職員</button></div><div id="detailContents" aria-live="polite"></div></section>
 <section class="block" id="members"><h2>職員・PIN設定</h2>
-<p>職員用の一覧にはPIN設定済みの有効な職員が表示されます。</p><h3>職員一覧</h3><table><thead><tr><th>職員名</th><th>状態</th></tr></thead><tbody id="staff"></tbody></table><h3>職員登録・変更</h3><form id="staffForm"><label for="editStaff">対象職員</label><select id="editStaff"><option value="">新規登録</option></select><label for="staffName">職員名</label><input id="staffName" maxlength="100" required><label for="staffRole">勤務区分</label><select id="staffRole" required><option value="employee">社員</option><option value="part">パート</option><option value="director">施設長</option><option value="service">サービス管理責任者</option><option value="deputy">施設長代理</option><option value="island">アイランド勤務</option></select><label for="staffDuty">入浴・買物の担当条件</label><select id="staffDuty"><option value="both">入浴・買物</option><option value="shop">買物のみ</option><option value="first">買物優先</option><option value="none">対象外</option></select><label for="staffBlank">希望の空欄の扱い</label><select id="staffBlank"><option value="true">出勤可能</option><option value="false">出勤不可</option></select><label for="staffActive">利用状態</label><select id="staffActive"><option value="true">有効</option><option value="false">無効（ログイン停止）</option></select><button type="submit">職員情報を保存</button></form><h3>職員PINの設定・再設定</h3><form id="pinForm"><p class="muted">上の対象職員を選択してください。設定済みPINを表示することはできません。</p><label for="newPin">新しい4桁のPIN</label><input id="newPin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" required><label for="confirmPin">確認入力</label><input id="confirmPin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" required><button type="submit">PINを設定</button></form></section></div>
+<p id="progress"></p><label for="editStaff">職員名</label><select id="editStaff"><option value="">職員を選択</option></select>
+<p id="pinInfo"></p>
+<form id="pinForm" hidden><label for="newPin">新しいPIN（数字4桁）</label><input id="newPin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" required><label for="confirmPin">確認入力</label><input id="confirmPin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" required><button type="submit">PINを設定する</button></form>
+<button type="button" id="newStaff">職員を新規登録</button>
+<form id="staffForm" hidden><h3 id="staffHeading">職員登録・変更</h3><label for="staffName">職員名</label><input id="staffName" maxlength="100" required><label for="staffRole">勤務区分</label><select id="staffRole" required><option value="employee">社員</option><option value="part">パート</option><option value="director">施設長</option><option value="service">サービス管理責任者</option><option value="deputy">施設長代理</option><option value="island">アイランド勤務</option></select><label for="staffDuty">入浴・買物の担当条件</label><select id="staffDuty"><option value="both">入浴・買物</option><option value="shop">買物のみ</option><option value="first">買物優先</option><option value="none">対象外</option></select><label for="staffBlank">希望の空欄の扱い</label><select id="staffBlank"><option value="true">出勤可能</option><option value="false">出勤不可</option></select><label for="staffActive">利用状態</label><select id="staffActive"><option value="true">有効</option><option value="false">無効（ログイン停止）</option></select><button type="submit">職員情報を保存</button></form>
+</section></div>
 <footer class="muted">福City・セントラル｜管理者専用・試験版</footer></main><dialog id="proxyDialog" aria-labelledby="proxyTitle">
 <div class="proxyBar"><h2 id="proxyTitle"></h2><button type="button" id="proxyClose">閉じる</button></div>
 <div id="proxyBody">
@@ -169,7 +174,7 @@ const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function say(t,ok=false){$('message').textContent=t;$('message').className=ok?'ok':'err'}
 function screen(id){for(const x of ['login','mfa','dashboard'])$(x).hidden=x!==id}
 function clearSecret(){$('qr').removeAttribute('src');$('qr').hidden=true;$('secret').textContent='';$('secretbox').hidden=true;$('code').value=''}
-function reset(){$('detailMonth').value='';window.closeAdminWish?.();clearPlan();staffRows=[];configRows=[];periodRows=[];submissionRows=[];for(const id of ['detailMonth','detailPerson','detailStaff','detailContents','detailSummary'])$(id).replaceChildren();$('staffForm').reset();$('pinForm').reset();$('editStaff').replaceChildren(new Option('新規登録',''));access='';factor='';userId='';clearSecret();$('password').value='';$('staff').replaceChildren();$('periods').replaceChildren();$('verifyform').hidden=true;$('enrollment').hidden=true;screen('login')}
+function reset(){$('detailMonth').value='';window.closeAdminWish?.();clearPlan();staffRows=[];configRows=[];periodRows=[];submissionRows=[];for(const id of ['detailMonth','detailPerson','detailStaff','detailContents','detailSummary'])$(id).replaceChildren();$('staffForm').reset();$('pinForm').reset();$('editStaff').replaceChildren(new Option('職員を選択',''));access='';factor='';userId='';clearSecret();$('password').value='';$('progress').textContent='';fillStaff();$('periods').replaceChildren();$('verifyform').hidden=true;$('enrollment').hidden=true;screen('login')}
 function qrSource(value){
  if(typeof value!=='string')return '';
  let svg=value.trim();
@@ -200,11 +205,10 @@ function cells(parent,values){const tr=document.createElement('tr');for(const v 
 async function refresh(){
  if(!['aal1','aal2'].includes(claims().aal)||!Array.isArray(claims().amr)||!claims().amr.some(m=>m?.method==='password')||claims().sub!==userId)throw Error('メールアドレスとパスワードでログインしてください。');
  await checkAccount();
- const [staff,periods,sub,cfg]=await Promise.all([request('/rest/v1/staff?select=id,staff_code,display_name,active&order=sort_order,display_name'),request('/rest/v1/shift_periods?select=id,month_start,shift_kind,submission_deadline,is_open&shift_kind=eq.day&order=month_start.desc'),request('/rest/v1/shift_submissions?select=period_id,staff_id,submitted_at,preferences,monthly_settings,notes,updated_at&shift_kind=eq.day'),request('/rest/v1/staff_shift_settings?select=staff_id,blank_means_available,settings&shift_kind=eq.day')]);
+ const [pins,staff,periods,sub,cfg]=await Promise.all([request('/rest/v1/rpc/central_day_pin_status','POST',{}).catch(()=>null),request('/rest/v1/staff?select=id,staff_code,display_name,active&order=sort_order,display_name'),request('/rest/v1/shift_periods?select=id,month_start,shift_kind,submission_deadline,is_open&shift_kind=eq.day&order=month_start.desc'),request('/rest/v1/shift_submissions?select=period_id,staff_id,submitted_at,preferences,monthly_settings,notes,updated_at&shift_kind=eq.day'),request('/rest/v1/staff_shift_settings?select=staff_id,blank_means_available,settings&shift_kind=eq.day')]);
  if(![staff,periods,sub,cfg].every(Array.isArray))throw Error('データを確認できません。');
- $('staff').replaceChildren();$('periods').replaceChildren();
- for(const s of staff)cells($('staff'),[s.display_name,s.active?'有効':'無効']);
- staffRows=staff;configRows=cfg;const prev=$('editStaff').value;$('editStaff').replaceChildren(new Option('新規登録',''));for(const p of staffRows)$('editStaff').add(new Option(p.display_name+(p.active?'':'（無効）'),p.id));if(staffRows.some(p=>p.id===prev))$('editStaff').value=prev;fillStaff();
+ $('periods').replaceChildren();
+ staffRows=staff;configRows=cfg;for(const p of staffRows)p.pinStatus=pins?.[p.id];drawDayStaff();fillStaff();
  periodRows=periods;submissionRows=sub;fillDetailMonths();
  screen('dashboard');say('管理者認証・データ取得に成功しました。',true);
 }
@@ -405,12 +409,23 @@ function nextStaffCode(rows){
  }
  return 'C'+String(highest+1n).padStart(3,'0')
 }
-function fillStaff(){
+function drawDayStaff(){
+ const sel=$('editStaff'),prev=sel.value,active=staffRows.filter(p=>p.active);
+ $('progress').textContent=active.every(p=>p.pinStatus)?'有効な職員'+active.length+'名中 '+active.filter(p=>p.pinStatus.ready).length+'名が設定済み':'PINの設定状況を取得できません。再読み込みしてください。';
+ sel.replaceChildren(new Option('職員を選択',''));
+ for(const p of staffRows)sel.add(new Option(p.display_name+' ／ '+(!p.active?'無効':!p.pinStatus?'状態不明':p.pinStatus.ready?'設定済み':'未設定')+(p.pinStatus?.shared?'（夜勤共用）':''),p.id));
+ if(staffRows.some(p=>p.id===prev))sel.value=prev;
+}
+$('newStaff').onclick=()=>{$('editStaff').value='';fillStaff(true);$('staffName').focus()};
+function fillStaff(create=false){
  const id=$('editStaff').value,p=staffRows.find(x=>x.id===id),c=configRows.find(x=>x.staff_id===id);
  $('staffName').value=p?.display_name||'';
  $('staffRole').value=c?.settings?.role||'employee';$('staffBlank').value=String(c?.blank_means_available??true);$('staffActive').value=String(p?.active??true);$('pinForm').reset();
  syncDuty(c?.settings?.duty);
  $('pinForm').hidden=!p||!p.active;
+ $('staffForm').hidden=!p&&create!==true;
+ $('staffHeading').textContent=p?'職員情報の変更':'職員登録';
+ $('pinInfo').textContent=!p?'':(!p.active?'無効な職員です。':!p.pinStatus?'PINの設定状況は不明です。':p.pinStatus.ready?'設定済み。再設定すると現在のログインが解除されます。':'未設定です。本人にのみPINをお伝えください。')+(p.pinStatus?.shared?' 夜勤でも同じPINを使用します。':'');
 }
 $('editStaff').onchange=fillStaff;
 async function manage(body){
@@ -457,8 +472,8 @@ $('pinForm').onsubmit=e=>{e.preventDefault();run(async()=>{
  const id=$('editStaff').value,pin=$('newPin').value,confirmPin=$('confirmPin').value;
  $('pinForm').reset();if(!uuid.test(id)||!/^\d{4}$/.test(pin)||pin!==confirmPin)throw Error('4桁のPINと確認入力を一致させてください。');
  const p=staffRows.find(x=>x.id===id);if(!p?.active)throw Error('有効な職員を選択してください。');
- if(!confirm(p.display_name+' のPINを設定しますか？ 現在の職員ログインは解除されます。'))return;
- await manage({action:'pin',staff_id:id,pin});say('PINを設定しました。',true);
+ if(!confirm(p.display_name+(p.pinStatus?.shared?'（夜勤共用）':'')+' のPINを設定しますか？ 現在の職員ログインは解除されます。'))return;
+ await manage({action:'pin',staff_id:id,pin});if(p.pinStatus)p.pinStatus.ready=true;drawDayStaff();if($('editStaff').value===id)$('pinInfo').textContent='PINを設定しました。'+(p.pinStatus?.shared?'夜勤でも同じPINを使用します。':'');say('PINを設定しました。',true);
 })};
 
 function logout(){run(async()=>{session.forget();try{if(access)await request('/auth/v1/logout?scope=local','POST',{})}finally{reset()}say('ログアウトしました。',true)})}
