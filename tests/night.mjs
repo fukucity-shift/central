@@ -177,3 +177,20 @@ for(const length of [28,29,30,31]){
  }
 }
 console.log('PASS confirmation, cancellation, unlock, stale protection, 8 XLSX exports')
+
+vm.runInContext(fs.readFileSync(new URL('../night/v15-format.js',import.meta.url),'utf8'),adminPage.ctx)
+for(const [month,length] of [['2027-01',31],['2028-02',29],['2027-02',28],['2027-04',30]]){
+ const codes=Object.fromEntries(people.map((p,i)=>[p.id,String(i+1).padStart(4,'0')]))
+ const grid=Array.from({length},()=>[people[0].id,people[1].id,null,people[3].id,null,null])
+ const source={month,length,people:people.map((p,i)=>({...p,name:i?p.name:'=A&B<1>'}))}
+ assert.throws(()=>adminPage.ctx.v15Book({grid,source}),/職員番号/)
+ for(const confirmed of [null,'2027-01-01']){
+  const {filename,blob}=adminPage.ctx.v15Book({grid,source,confirmed,codes})
+  const xml=Buffer.from(await blob.arrayBuffer()).toString()
+  for(const token of ['name="勤務表"','0001','公休','有休','=A&amp;B&lt;1&gt;','22:00\n10:00','22:00\n8:00','18:45\n6:45','orientation="landscape"','<brk id="27"',confirmed?'【確定版】':'【仮案】'])assert(xml.includes(token),token)
+  assert(!xml.includes('sheet2.xml'))
+  assert(!xml.includes('作業!'))
+  assert(filename.includes(confirmed?'確定版':'仮案'))
+ }
+}
+console.log('PASS V15 28-31 days, codes, paid leave, extended hours, manual breaks, draft and confirmed')
