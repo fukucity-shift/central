@@ -168,11 +168,14 @@ for(const length of [28,29,30,31]){
  const source={month,length,people:people.map((p,i)=>({...p,name:i?p.name:'=A&B<1>'}))}
  for(const confirmed of [null,'2027-01-01']){
   const {filename,blob}=adminPage.ctx.nightBook({grid,source,confirmed})
-  assert(filename.includes(confirmed?'確定版':'仮案'))
+  assert(!filename.includes('仮案')&&!filename.endsWith('_.xlsx'))
+  assert.equal(filename.endsWith('_確定版.xlsx'),!!confirmed)
   const buf=Buffer.from(await blob.arrayBuffer())
   assert.equal(buf.readUInt32LE(0),0x04034b50)
   const xml=buf.toString()
-  for(const text of ['=A&amp;B&lt;1&gt;','勤務表2','22:00\n10:00','22:00\n8:00','18:45\n6:45','有給','orientation="landscape"',confirmed?'【確定版】':'【仮案】'])assert(xml.includes(text))
+  assert.doesNotMatch(xml,/仮案|【】/)
+  assert.equal(xml.includes('【確定版】'),!!confirmed)
+  for(const text of ['=A&amp;B&lt;1&gt;','勤務表2','22:00\n10:00','22:00\n8:00','18:45\n6:45','有給','orientation="landscape"'])assert(xml.includes(text))
   if(process.env.NIGHT_TEST_DIR)fs.writeFileSync(process.env.NIGHT_TEST_DIR+'/'+filename,buf)
  }
 }
@@ -187,10 +190,13 @@ for(const [month,length] of [['2027-01',31],['2028-02',29],['2027-02',28],['2027
  for(const confirmed of [null,'2027-01-01']){
   const {filename,blob}=adminPage.ctx.v15Book({grid,source,confirmed,codes})
   const xml=Buffer.from(await blob.arrayBuffer()).toString()
-  for(const token of ['name="勤務表"','0001','公休','有休','=A&amp;B&lt;1&gt;','22:00\n10:00','22:00\n8:00','18:45\n6:45','orientation="landscape"','<brk id="27"',confirmed?'【確定版】':'【仮案】'])assert(xml.includes(token),token)
+  for(const token of ['name="勤務表"','0001','公休','有休','=A&amp;B&lt;1&gt;','22:00\n10:00','22:00\n8:00','18:45\n6:45','orientation="landscape"','<brk id="27"'])assert(xml.includes(token),token)
+  assert.doesNotMatch(xml,/仮案|【】/)
+  assert.equal(xml.includes('【確定版】'),!!confirmed)
   assert(!xml.includes('sheet2.xml'))
   assert(!xml.includes('作業!'))
-  assert(filename.includes(confirmed?'確定版':'仮案'))
+  assert(!filename.includes('仮案')&&!filename.endsWith('_.xlsx'))
+  assert.equal(filename.endsWith('_確定版.xlsx'),!!confirmed)
  }
 }
 console.log('PASS V15 28-31 days, codes, paid leave, extended hours, manual breaks, draft and confirmed')

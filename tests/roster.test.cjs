@@ -5,7 +5,7 @@ const staff=roles.map((role,i)=>({id:uid(i+1),staff_code:'C'+(i+1),display_name:
 const cfg=roles.map((role,i)=>({staff_id:uid(i+1),blank_means_available:i!==9,settings:{role,duty:i===8?'first':'both',...(i===7?{early_building:'C',late_building:'C'}:{})}}));
 const sub=periods.flatMap((p,pi)=>roles.map((role,i)=>({period_id:p.id,staff_id:uid(i+1),submitted_at:'2026-12-20T01:00:00Z',updated_at:'2026-12-20T01:00:00Z',preferences:i===9?Object.fromEntries(Array.from({length:pi?28:31},(_,j)=>[j+1,'Y']).filter(([d])=>d!==(pi?11:14))):i===3?{[pi?11:14]:'休'}:i===6?{[pi?11:14]:'有'}:i===7?{[pi?11:14]:'L'}:{},monthly_settings:{},notes:''})));
 const events=[],saved=new Map(),writes=[],confirmations=[];let fail=false,hold=0,dialogAccept=true,lostResponse=false;
-let downloaded;
+let downloaded,exportBlob;
 class E{
  click(){if(this.tag==="a")downloaded=this.download}
  constructor(tag='div'){this.tag=tag;this.children=[];this.value='';this.className='';this.hidden=false;this.disabled=false;this.listeners={};this.style={}}
@@ -52,7 +52,7 @@ function tab(){
  const el=Object.fromEntries([...html.matchAll(/id="([^"]+)"/g)].map(x=>[x[1],new E()]));
  const document={getElementById:id=>el[id],createElement:tag=>new E(tag),querySelectorAll:()=>[]};
  function Option(text,value){const x=new E('option');x.textContent=text;x.value=value;return x}
- const ctx={document,Option,console,crypto:webcrypto,TextEncoder,TextDecoder,fetch:fetchMock,AbortSignal,Blob,URL,localStorage:{getItem:()=>null},addEventListener:()=>{},confirm:m=>{confirmations.push(m);return dialogAccept},alert:()=>{},setTimeout,clearTimeout,periods,admin};
+ const ctx={document,Option,console,crypto:webcrypto,TextEncoder,TextDecoder,fetch:fetchMock,AbortSignal,Blob,URL:class extends URL{static createObjectURL(blob){exportBlob=blob;return URL.createObjectURL(blob)}},localStorage:{getItem:()=>null},addEventListener:()=>{},confirm:m=>{confirmations.push(m);return dialogAccept},alert:()=>{},setTimeout,clearTimeout,periods,admin};
  ctx.window=ctx;vm.createContext(ctx);vm.runInContext(fs.readFileSync(require('path').join(__dirname,'../admin-session.js'),'utf8'),ctx);vm.runInContext(script.replace(/\}\)\(\);\s*$/,`window.test={state:()=>({c:roster,A,S,W,F,assignments,N}),select:id=>{$('detailMonth').value=id;preparePlan()},start:()=>{access='mock';userId=admin;periodRows=periods;},render,live};})();`),ctx);
  for(const file of ['day-format.js','day-excel.js'])vm.runInContext(fs.readFileSync(require('path').join(__dirname,'..',file),'utf8'),ctx)
  ctx.test.start();
@@ -93,13 +93,17 @@ function change(p,i=20){
  lostResponse=true;change(p,110);await waitSave(p);assert.deepEqual(p.plan(),saved.get(periods[0].id).roster_data.people.map(r=>r.shifts));
  console.log('PASS timeout after successful write');
  const other=tab();other.select(periods[0].id);await status(other,/保存済みの案を復元/);
- await p.el.dayPrint.onclick();assert.equal(downloaded,'日勤勤務表_2027年1月_仮案.xlsx',p.status())
+ await p.el.dayPrint.onclick();assert.equal(downloaded,'日勤勤務表_2027年1月.xlsx',p.status())
+ assert.doesNotMatch(await exportBlob.text(),/仮案|【】/)
+ assert.equal((await exportBlob.text()).includes('【確定版】'),false)
  const lock=()=>p.el.lockPlan.onclick(),savedPlan=p.plan(),n=writes.length;
  dialogAccept=false;await lock();assert.equal(writes.length,n);assert.match(confirmations.at(-1),/要確認 [0-9]+件/);dialogAccept=true;
  await lock();assert.match(p.status(),/確定済み/);
  assert(p.el.makePlan.disabled&&p.el.planTable.querySelectorAll('select').every(e=>e.disabled));
  assert(!p.el.copyExcel.disabled&&!p.el.downloadPlan.disabled);
  await p.el.dayPrint.onclick();assert.equal(downloaded,'日勤勤務表_2027年1月_確定版.xlsx',p.status())
+ assert.doesNotMatch(await exportBlob.text(),/仮案|【】/)
+ assert.equal((await exportBlob.text()).includes('【確定版】'),true)
  p.el.downloadPlan.onclick();assert.match(downloaded,/確定_2027-01/);
  await p.make();assert.equal(writes.length,n+1);
  change(other);await status(other,/別の画面/);assert.equal(writes.length,n+1);

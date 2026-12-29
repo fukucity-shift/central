@@ -6,7 +6,7 @@ globalThis.buildDayWorkbook=function(data,settings,helpers){
  const n=new Date(Date.UTC(year,m,0)).getUTCDate(),serial=Date.UTC(year,m-1,1)/86400000+25569
  const count=people.length,staffEnd=5+count,name=m+'月日勤'
  if(!count||people.some(p=>p.shifts.length!==n||p.shifts.some(x=>!x)))throw Error('未配置の勤務があります。勤務表を確認してください。')
- const mode=status==='final'?'確定版':'仮案'
+ const final=status==='final'
  const files=new Map(),enc=new TextEncoder()
  const put=(key,v)=>files.set(key,enc.encode('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'+v))
  const xml=v=>String(v).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g,'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
@@ -34,7 +34,7 @@ globalThis.buildDayWorkbook=function(data,settings,helpers){
   rows+='</row>'
  }
  const head=Array(35).fill('')
- head[0]='共同生活援助事業所セントラル　シフト表　令和'+(year-2018)+'年'+m+'月分 【'+mode+'】'
+ head[0]='共同生活援助事業所セントラル　シフト表　令和'+(year-2018)+'年'+m+'月分'+(final?' 【確定版】':'')
  const today=new Date(Date.now()+32400000)
  head[22]='更新日：'+today.getUTCFullYear()+'年'+(today.getUTCMonth()+1)+'月'+today.getUTCDate()+'日'
  head[33]=year;head[34]=m;addRow(1,1,head)
@@ -84,5 +84,5 @@ globalThis.buildDayWorkbook=function(data,settings,helpers){
  const cond=(area,style,f)=>'<conditionalFormatting sqref="'+area+'"><cfRule type="expression" dxfId="'+style+'" priority="'+(style+1)+'"><formula>'+xml(f)+'</formula></cfRule></conditionalFormatting>'
  const check=cond('B6:AF'+staffEnd,1,'OR(B6="○",B6="〇",B6="◯",B6="◎",B6="有")')+cond('B'+(staffEnd+1)+':AF'+(staffEnd+1),0,'AND(B$4<>"",B'+(staffEnd+1)+'<=6)')
  put('xl/worksheets/sheet1.xml','<worksheet xmlns="'+main+'"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:AL'+(staffEnd+2)+'"/><sheetViews><sheetView workbookViewId="0" zoomScale="40"/></sheetViews><sheetFormatPr defaultColWidth="9" defaultRowHeight="18.75"/><cols>'+cols+'</cols><sheetData>'+rows+'</sheetData><mergeCells count="'+fmt.merges.length+'">'+fmt.merges.map(ref=>'<mergeCell ref="'+ref+'"/>').join('')+'</mergeCells>'+check+'<printOptions horizontalCentered="1"/><pageMargins left="0.15748" right="0.15748" top="0.19685" bottom="0.19685" header="0.07874" footer="0.07874"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="1"/></worksheet>')
- return {blob:zip(files),filename:'日勤勤務表_'+year+'年'+m+'月_'+mode+'.xlsx'}
+ return {blob:zip(files),filename:'日勤勤務表_'+year+'年'+m+'月'+(final?'_確定版':'')+'.xlsx'}
 }
