@@ -194,3 +194,18 @@ for(const [month,length] of [['2027-01',31],['2028-02',29],['2027-02',28],['2027
  }
 }
 console.log('PASS V15 28-31 days, codes, paid leave, extended hours, manual breaks, draft and confirmed')
+
+vm.runInNewContext('const shifts='+engine+`
+ const staff=planningStaff({length:31,people:[0,1,2].map(id=>({id,prefs:{1:'E',2:'E'}}))})
+ const rows=[[0,null,1,null,2,null],[0,null,1,null,2,null]]
+ rotateNight(staff,rows,'2027-01')
+ for(const k of [0,2,4])assert.notEqual(rows[0][k],rows[1][k])
+ const first=[[0,null,1,null,2,null]]
+ rotateNight(staff,first,'2027-01',new Map([[0,0],[1,1],[2,2]]))
+ for(const k of [0,2,4])assert.notEqual(first[0][k],k>>1)
+ const limited=planningStaff({length:31,people:[{prefs:{2:'L',3:'L'},high:12},{prefs:{2:'L',3:'L'},low:14}]})
+ const late=[Array(6).fill(null),[null,0,null,1,null,null],[null,0,null,1,null,null]]
+ rotateNight(limited,late,'2027-01')
+ assert.deepEqual(inspect(limited,late,'2027-01').worked,[12,14])
+`,{assert})
+console.log('PASS night building rotation, month boundary and extended late shift limits')

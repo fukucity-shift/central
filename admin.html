@@ -116,7 +116,7 @@ main>header small{font-size:14px;letter-spacing:1px;color:#b4eee5}
  <button type="button" id="openRoster" class="secondary">保存済みの案を開く</button><button type="button" id="retryRoster" hidden>再保存</button>
 </div>
 <div id="lockHistory"></div>
-<details><summary>配置条件・月間日数</summary><p class="muted">社員等は公休日数、パートは有給を含む勤務日数を設定します。原則3日勤務後に休みを入れ、4連勤以上を避けます。前月末の勤務は保存済みの日勤案から引き継ぎます。</p><div id="limits"></div></details>
+<details><summary>配置条件・月間日数</summary><p class="muted">各棟は早番・遅番各1名が原則です。スタッフ会議日は出席のため重複を認めます。余剰の社員は勤務条件が合えばC棟9時出勤、余剰のパートは休みです。連勤時は前日と違う棟を優先し、棟別回数を調整します。社員等は公休日数、パートは有給を含む勤務日数を設定します。原則3日勤務後に休みを入れ、4連勤以上を避けます。前月末の勤務は保存済みの日勤案から引き継ぎます。</p><div id="limits"></div></details>
 <details id="dutyConfig"><summary>入浴・買物の担当条件</summary>
 <p>職員情報の保存値を反映しています。ここでの変更は今回の案だけに適用します。次回以降も使う場合は「職員登録・変更」で保存してください。</p>
 <div id="dutyOptions"></div></details>
@@ -665,6 +665,88 @@ function minimizeRelief(B,slots){
   if(!done)B[m][d]=old
  }
 }
+// Only exchange buildings inside a single shift. Never change attendance or times here.
+function bestOrder(items,cost){
+ let best=items,score=cost(items)
+ const pending=items.slice()
+ function visit(at){
+  if(at===pending.length){
+   const value=cost(pending)
+   if(value<score){score=value;best=pending.slice()}
+   return
+  }
+  for(let j=at;j<pending.length;j++){
+   const tmp=pending[at];pending[at]=pending[j];pending[j]=tmp
+   visit(at+1)
+   pending[j]=pending[at];pending[at]=tmp
+  }
+ }
+ if(items.length>1&&items.length<=3)visit(0)
+ return best
+}
+function trimSurplus(B,slots){
+ for(let d=0;d<N;d++)for(const v of slots){
+  while(B.filter(row=>row[d]===v).length>1){
+   const candidates=[];
+   for(let i=0;i<B.length;i++){
+    const old=B[i][d];
+    if(F[key(i,d)]||!slots.includes(old))continue;
+    // A spare worker can replace someone in another building on the same day if both wishes allow it.
+    const donor=old===v?i:B.findIndex((r,j)=>r[d]===v&&!F[key(j,d)]&&allowed(j,d,old));
+    if(donor<0)continue;
+    const normal=role(i)==='director'?'管N':'CM';
+    const missing=slots.find(x=>type(x)===type(v)&&!B.some(r=>r[d]===x)&&allowed(i,d,x));
+    if(type(old)!==type(v)&&!(validRole(i,normal)&&allowed(i,d,normal)))continue;
+    const dest=missing||(validRole(i,normal)&&allowed(i,d,normal)?normal:'休');
+    if(!allowed(i,d,dest))continue;
+    const goal=S[i].minDays||(isPart(i)&&['max','free'].includes(S[i].mode)?0:target(i));
+    const total=B[i].filter(x=>x!=='休').length;
+    B[donor][d]=old;B[i][d]=dest;
+    const score=(missing?0:100)+10*dutyGap(B,d)+(dest==='休'?(total<=goal?5:1):0);
+    B[i][d]=old;B[donor][d]=v;
+    candidates.push({i,donor,old,dest,score})
+   }
+   if(!candidates.length)break;
+   const {i,donor,old,dest}=candidates.sort((a,b)=>a.score-b.score)[0];
+   B[donor][d]=old;B[i][d]=dest
+  }
+ }
+}
+function rotateDay(B){
+ const counts=B.map(row=>Object.fromEntries([...'ABC'].map(b=>[b,row.filter(v=>v[0]===b).length])));
+ for(let pass=0;pass<10;pass++){
+  let changed=false;
+  for(let z=0;z<N;z++){
+   const d=pass%2?N-1-z:z,weekday=date(d).getDay();
+   for(const t of ['E','L']){
+    const ids=S.map((_,i)=>i).filter(i=>type(B[i][d])===t&&!F[key(i,d)]);
+    if(ids.length<2)continue;
+    if(ids.length>3){
+     const skip=pass%ids.length;
+     ids.splice(skip,1);
+     ids.splice(3)
+    }
+    const shifts=ids.map(i=>B[i][d]);
+    const costs=ids.map(i=>{
+     const before=d?B[i][d-1]:previousRow(i).at(-1),after=B[i][d+1];
+     return shifts.map(v=>{
+      if(!allowed(i,d,v)||!validRole(i,v))return Infinity;
+      const b=v[0];
+      const bath=t==='L'&&jobs.some((job,k)=>job.building===b&&job.days.includes(weekday)&&!canDoDuty(i,v,k));
+      return 10000*Number(bath)+100*(Number(before?.[0]===b)+Number(after?.[0]===b))+counts[i][b]-Number(B[i][d][0]===b)
+     })
+    });
+    const order=bestOrder(ids.map((_,j)=>j),p=>p.reduce((n,j,k)=>n+costs[j][k],0));
+    order.forEach((j,k)=>{
+     const i=ids[j],v=shifts[k];
+     if(v===B[i][d])return;
+     changed=true;counts[i][B[i][d][0]]--;counts[i][v[0]]++;B[i][d]=v
+    })
+   }
+  }
+  if(!changed)break
+ }
+}
 function generate(){let best=null,score=Infinity;const slots=['CL','CE','AE','BE','AL','BL'];let prev=S.map((_,i)=>previousRow(i)),roles=S.map((_,i)=>role(i)),parts=roles.map(r=>r==='part'),weekStarts=Array.from({length:N},(_,d)=>d-date(d).getDay()),hols=Array.from({length:N},(_,d)=>holiday(d)),choicesByStaff=S.map((_,i)=>opts(i)),allowedByStaff=S.map((_,i)=>Array.from({length:N},(_,d)=>new Set(choicesByStaff[i].filter(v=>allowed(i,d,v)))));for(let trial=0;trial<100;trial++){let B=S.map(()=>Array(N).fill('')),count=S.map(()=>0),bal=S.map(()=>({}));let days=Array.from({length:N},(_,d)=>d);for(let j=days.length-1;j>0;j--){let k=Math.floor(Math.random()*(j+1));[days[j],days[k]]=[days[k],days[j]]}days.sort((a,b)=>S.reduce((n,_,i)=>n+Number(['E','L','Y','N'].includes(W[key(i,b)]))-Number(['E','L','Y','N'].includes(W[key(i,a)])),0));let cap=S.map((_,i)=>target(i)-(isPart(i)?0:Object.keys(W).filter(k=>k.startsWith(i+',')&&W[k]==='有').length));
 function put(i,d,v){B[i][d]=v;if(!off(v)){count[i]++;bal[i][v]=(bal[i][v]||0)+1}else if(v==='有'&&isPart(i))count[i]++}
 for(let i=0;i<S.length;i++)for(let d=0;d<N;d++){let k=key(i,d),w=W[k];if(w==='休'||w==='有')put(i,d,w);else if(w==='X'&&roles[i]==='deputy')put(i,d,'YM');else if(k in F&&F[k]&&allowed(i,d,F[k])&&validRole(i,F[k]))put(i,d,F[k]);else if(role(i)==='island'&&allowed(i,d,'IM'))put(i,d,'IM')}
@@ -744,8 +826,8 @@ for(const d of days)for(const v of slots){
   put(i,d,cSlot)
  }else if(i>=0)put(i,d,v)
 }
-let order=S.map((_,i)=>i).sort((a,b)=>Number(role(b)==='deputy')-Number(role(a)==='deputy'));for(let i of order){let r=role(i);if(r==='island'||isPart(i)&&['max','free'].includes(S[i].mode))continue;let dd=[...days];if(['employee','deputy'].includes(r))dd.sort((a,b)=>Number(W[key(i,b)]==='N')-Number(W[key(i,a)]==='N'));if(r==='director')dd.sort((a,b)=>Number(holiday(a))-Number(holiday(b)));for(let d of dd){let choices=r==='director'||r==='service'?['管N']:r==='deputy'?['CM']:isPart(i)?[...slots].sort((a,b)=>(bal[i][a]||0)-(bal[i][b]||0)):['CM',...slots];let can=choices.find(v=>eligible(i,d,v));if(can)put(i,d,can)}}
-for(let i=0;i<S.length;i++)for(let d=0;d<N;d++)if(!B[i][d])B[i][d]='休';let issues=check(B,false),sc=1000000*cSlots.reduce((n,v)=>n+days.filter(d=>!B.some(r=>r[d]===v)).length,0)+10000*days.filter(d=>!B.some(r=>r[d]==='CL')).length+issues.reduce((n,x)=>n+(x.includes('条件違反')||x.includes('連勤')?1000:x.includes('日まであと')?30:x.includes('不足')?80:x.includes('公休')?25:10),0);if(sc<score)for(let d=0;d<N;d++)sc+=dutyGap(B,d)*5;if(sc<score)sc+=B.reduce((n,row,i)=>n+(leadership(i)?row.filter(v=>slots.includes(v)).length:0),0)/(N*S.length+1);if(sc<score){best=B;score=sc}if(!sc)break}rebalance(best,slots);restoreRegularHours(best,slots);adjustRestDays(best,slots);restoreRegularHours(best,slots);minimizeRelief(best,slots);
+let order=S.map((_,i)=>i).sort((a,b)=>Number(role(b)==='deputy')-Number(role(a)==='deputy'));for(let i of order){let r=role(i);if(r==='island'||isPart(i)&&['max','free'].includes(S[i].mode))continue;let dd=[...days];if(['employee','deputy'].includes(r))dd.sort((a,b)=>Number(W[key(i,b)]==='N')-Number(W[key(i,a)]==='N'));if(r==='director')dd.sort((a,b)=>Number(holiday(a))-Number(holiday(b)));for(let d of dd){let choices=r==='director'||r==='service'?['管N']:r==='deputy'?['CM']:isPart(i)?[...slots].sort((a,b)=>(bal[i][a]||0)-(bal[i][b]||0)):['CM',...slots];let can=choices.find(v=>eligible(i,d,v)&&(!slots.includes(v)||!B.some(row=>row[d]===v)));if(can)put(i,d,can)}}
+for(let i=0;i<S.length;i++)for(let d=0;d<N;d++)if(!B[i][d])B[i][d]='休';let issues=check(B,false),sc=1000000*cSlots.reduce((n,v)=>n+days.filter(d=>!B.some(r=>r[d]===v)).length,0)+10000*days.filter(d=>!B.some(r=>r[d]==='CL')).length+issues.reduce((n,x)=>n+(x.includes('条件違反')||x.includes('連勤')?1000:x.includes('日まであと')?30:x.includes('不足')?80:x.includes('公休')?25:10),0);if(sc<score)for(let d=0;d<N;d++)sc+=dutyGap(B,d)*5;if(sc<score)sc+=B.reduce((n,row,i)=>n+(leadership(i)?row.filter(v=>slots.includes(v)).length:0),0)/(N*S.length+1);if(sc<score){best=B;score=sc}if(!sc)break}rebalance(best,slots);restoreRegularHours(best,slots);adjustRestDays(best,slots);restoreRegularHours(best,slots);minimizeRelief(best,slots);trimSurplus(best,slots);rotateDay(best);
 if(best.some((r,i)=>r.some((v,d)=>!allowed(i,d,v)||!validRole(i,v))))throw Error('勤務希望条件との不一致');
 A=best;render()}
 // Upper bound before staffing other buildings, including paid leave.
@@ -786,6 +868,10 @@ function paidDaySummary(i,r){
 }
 function check(B,details=true){let out=[];
 if(details){
+ for(let d=0;d<N;d++)for(const v of ['AE','BE','CE','AL','BL','CL']){
+  const count=B.filter(r=>r[d]===v).length;
+  if(count>1&&!isStaffDay(d))out.push((d+1)+'日 '+v[0]+'棟 '+(type(v)==='E'?'早番':'遅番')+' 重複 '+count+'名')
+ }
  const d=B[0]?.findIndex((_,t)=>isStaffDay(t));
  if(d>=0)B.forEach((row,i)=>{
   const w=W[key(i,d)];
@@ -799,7 +885,7 @@ for(let d=0;d<N;d++)for(const v of ['CL','CE'])if(!B.some(r=>r[d]===v))out.push(
 for(let d=0;d<N;d++)for(let v of ['AE','BE','AL','BL'])if(!B.some((r,i)=>role(i)!=='island'&&r[d]===v))out.push(`${d+1}日 ${v[0]}棟 ${type(v)==='E'?'早出':'遅番'}不足`);for(let i=0;i<S.length;i++){let r=B[i],work=r.filter(v=>!off(v)).length,paid=r.filter(v=>v==='有').length,total=work+paid,rest=r.filter(v=>v==='休').length,max=S[i].mode==='max',rr=role(i),prev=previousRow(i);if(rr!=='island'){if(isPart(i)){if(S[i].minDays&&total<S[i].minDays){
  const cap=details?paidDayLimit(i):N;
  out.push(paidDaySummary(i,r)+' ／ '+S[i].minDays+'日まであと'+(S[i].minDays-total)+'日（'+((S[i].minDays-total)*5)+'時間）'+(cap<S[i].minDays?'。希望休と連勤上限を守ると最大'+cap+'日。本人と希望日を再調整してください。':'。勤務可能日の配置を確認してください。'))
-}else if(S[i].mode!=='free'&&(max?total>target(i):total!==target(i)))out.push(`${S[i].name} 勤務＋有給 ${total}日 / ${max?'上限':'目標'}${target(i)}日`)}else if(rest!==restTarget(i))out.push(`${S[i].name} 公休 ${rest}日 / 目標${restTarget(i)}日`)}else for(let d=0;d<N;d++){if(!['休','有'].includes(W[key(i,d)])&&r[d]!=='IM')out.push(`${S[i].name} ${d+1}日 アイランド勤務要確認`)}let run=maxRun(r,prev);if(details&&!S[i].muteStreak&&run>3){
+}else if(S[i].mode!=='free'&&(max?total>target(i):total!==target(i)))out.push(`${S[i].name} 勤務＋有給 ${total}日 / ${max?'上限':'目標'}${target(i)}日`+(details&&total<target(i)?'（あと'+(target(i)-total)+'日）':''))}else if(rest!==restTarget(i))out.push(`${S[i].name} 公休 ${rest}日 / 目標${restTarget(i)}日`+(details&&rest>restTarget(i)?'（勤務日数が'+(rest-restTarget(i))+'日不足）':''))}else for(let d=0;d<N;d++){if(!['休','有'].includes(W[key(i,d)])&&r[d]!=='IM')out.push(`${S[i].name} ${d+1}日 アイランド勤務要確認`)}let run=maxRun(r,prev);if(details&&!S[i].muteStreak&&run>3){
  for(let d=0;d<N;d++)if(!off(r[d])&&off(r[d+1])){
   const len=streakAt(r,d,prev);if(len>3)out.push(`${S[i].name} ${streakRange(d,len)} ${len}連勤（${len>runLimit(i)?runLimit(i)+'連勤上限を超過':'3日勤務後の休みを要確認'}）`)
  }

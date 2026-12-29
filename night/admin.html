@@ -75,7 +75,7 @@ main>header small{font-size:14px;letter-spacing:1px;color:#b4eee5}
 <button id="ruleSave" class="primary">条件を保存</button> <button id="ruleReset">この月を基本条件に戻す</button>
 </details>
 <p id="overview"></p>
-<p>各棟に早番・遅番を各1名ずつ配置します。B棟の遅番は日・月・木曜の夜に出勤する場合のみ実働8時間です（通常は6時間）。最大2連勤。前月末は前月の保存案を参照します。</p>
+<p>各棟に早番・遅番を各1名ずつ配置します。連勤時は前日と違う棟を優先し、各職員の棟別回数を調整します。B棟の遅番は日・月・木曜の夜に出勤する場合のみ実働8時間です（通常は6時間）。最大2連勤。前月末は前月の保存案を参照します。</p>
 <p>有給の時間算定は保留中です。備考・日勤との重複は個別に確認してください。</p>
 <button id="make" class="primary">仮案を自動作成</button> <button id="storePlan">仮案を保存</button>
 <button id="confirmPlan">勤務表を確定する</button> <button id="excelPlan" class="primary">Excel出力</button> <button id="simplePlan">簡易Excel出力</button>
@@ -236,13 +236,73 @@ function inspect(staff,plan,month){
  let deficit=0
  const status=staff.map((p,i)=>{
   if(p.max!=null&&worked[i]>p.max)problems.push(p.name+' 上限超過')
-  if(paid[i])return '有給 '+paid[i]+'日・算定保留'
+  if(paid[i]){
+   if(worked[i]<(p.min??0))problems.push(p.name+' 実働は最低時間まであと'+(p.min-worked[i])+'時間（有給の算定は保留）')
+   return '有給 '+paid[i]+'日・算定保留'
+  }
   if(worked[i]<(p.min??0)){deficit+=p.min-worked[i];problems.push(p.name+' 最低時間まであと'+(p.min-worked[i])+'時間');return '最低未達'}
   return p.min==null&&p.max==null?'制限なし':'範囲内'
  })
  return {worked,count,problems,status,paid,deficit}
 }
-function build(staff,month){
+// Only exchange buildings inside a single shift. Never change attendance or times here.
+function bestOrder(items,cost){
+ let best=items,score=cost(items)
+ const pending=items.slice()
+ function visit(at){
+  if(at===pending.length){
+   const value=cost(pending)
+   if(value<score){score=value;best=pending.slice()}
+   return
+  }
+  for(let j=at;j<pending.length;j++){
+   const tmp=pending[at];pending[at]=pending[j];pending[j]=tmp
+   visit(at+1)
+   pending[j]=pending[at];pending[at]=tmp
+  }
+ }
+ if(items.length>1&&items.length<=3)visit(0)
+ return best
+}
+function rotateNight(staff,plan,month,previous){
+ const worked=inspect(staff,plan,month).worked
+ const buildings=staff.map(()=>Array(plan.length).fill(-1))
+ const counts=staff.map(()=>[0,0,0])
+ plan.forEach((row,d)=>row.forEach((i,k)=>{
+  if(i!==null){buildings[i][d]=k>>1;counts[i][k>>1]++}
+ }))
+ for(let pass=0;pass<10;pass++){
+  let changed=false
+  for(let z=0;z<plan.length;z++){
+   const d=pass%2?plan.length-1-z:z,row=plan[d]
+   for(const shift of [0,1]){
+    const slots=[shift,shift+2,shift+4].filter(k=>row[k]!==null)
+    if(slots.length<2)continue
+    const ids=slots.map(k=>row[k])
+    const costs=ids.map((i,j)=>{
+     const old=slots[j]>>1,base=shiftHours(month,d,slots[j])
+     const before=d?buildings[i][d-1]:previous?.get(staff[i].id)
+     const after=buildings[i][d+1]
+     return slots.map(k=>{
+      const b=k>>1,h=worked[i]+shiftHours(month,d,k)-base
+      if(h>(staff[i].max??Infinity)||h<Math.min(worked[i],staff[i].min??0))return Infinity
+      return 100*(Number(b===before)+Number(b===after))+counts[i][b]-Number(b===old)
+     })
+    })
+    const order=bestOrder(ids.map((_,j)=>j),p=>p.reduce((n,j,k)=>n+costs[j][k],0))
+    order.forEach((j,a)=>{
+     if(j===a)return
+     const i=ids[j],k=slots[a],old=slots[j]
+     changed=true;counts[i][old>>1]--;counts[i][k>>1]++
+     buildings[i][d]=k>>1;row[k]=i
+     worked[i]+=shiftHours(month,d,k)-shiftHours(month,d,old)
+    })
+   }
+  }
+  if(!changed)break
+ }
+}
+function build(staff,month,previous){
  const n=staff[0].days.length
  for(const p of staff)if(p.days.length!==n||![0,1,2].includes(p.prev)||[p.min,p.max].some(v=>v!=null&&(!Number.isFinite(v)||v<0))||(p.min??0)>(p.max??Infinity))throw Error('勤務条件を確認してください')
  let best,score=Infinity,seed=711
@@ -277,7 +337,8 @@ function build(staff,month){
   if(loss<score){best={plan,...audit};score=loss}
   if(score===0)break
  }
- return best
+ rotateNight(staff,best.plan,month,previous)
+ return {plan:best.plan,...inspect(staff,best.plan,month)}
 }
 function planningStaff(snapshot){
  const n=snapshot.length
@@ -408,7 +469,15 @@ $('make').onclick=()=>task(async()=>{
  const r=await planCall('view')
  if(r.saved?.confirmed){acceptPlan(r);say('確定済みのため再作成できません。');return}
  if(!r.source.people.some(p=>p.prefs))throw Error('提出済みの希望がありません。')
- const result=build(planningStaff(r.source),r.source.month||state.m)
+ const month=r.source.month||state.m
+ const [y,m]=month.split('-').map(Number)
+ const priorMonth=new Date(Date.UTC(y,m-2,1)).toISOString().slice(0,7)
+ const previous=new Map()
+ if(r.source.people.some(p=>p.tail>0)&&priorMonth>='2000-01'){
+  const last=await planCall('view',{month:priorMonth})
+  if(last.saved?.source?.month===priorMonth)last.saved.grid.at(-1).forEach((id,k)=>{if(id)previous.set(id,k>>1)})
+ }
+ const result=build(planningStaff(r.source),month,previous)
  acceptPlan(r);draft=result.plan;planDraw();say('仮案を作成しました。保存前に不足と勤務条件をご確認ください。')
 })
 $('storePlan').onclick=()=>task(async()=>{
