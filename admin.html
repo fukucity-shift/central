@@ -79,7 +79,27 @@ main>header small{font-size:14px;letter-spacing:1px;color:#b4eee5}
 #login .loginOptions p{margin:8px 0;color:#526479}
 #login input:focus-visible,#login button:focus-visible{outline:3px solid #198c9b;outline-offset:2px}
 #message:empty{display:none}
-</style></head>
+</style><style>
+#proxyOpen,#proxyDialog button{cursor:pointer;background:white;color:#16445b;border:1px solid #99afbc;border-radius:8px;font:600 16px/1.4 system-ui;padding:10px;margin:0;min-height:44px}
+#proxyOpen,#proxyDialog #proxySubmit,#proxyDialog #proxyRead{background:#136762;color:white;margin:10px 0}
+#proxyDialog{border:none;border-radius:14px;color:#173047;width:min(96vw,580px);padding:14px;max-height:92dvh;box-sizing:border-box;font:16px/1.5 system-ui}
+#proxyDialog::backdrop{background:#0d233e99}
+#proxyDialog .proxyBar{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+#proxyDialog h2{font-size:18px;margin:0}#proxyDialog p{margin:8px 0;font-size:14px}
+#proxyDialog textarea,#proxyDialog select{width:100%;font:inherit;border:1px solid #abc;border-radius:8px;padding:8px}
+#proxyDialog .err{color:#a11727;font-weight:bold}
+#proxyChoices,#proxyCalendar{display:grid;gap:6px;text-align:center;margin:14px 0;grid-template-columns:repeat(2,1fr)}
+#proxyCalendar{grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+#proxyDialog #proxyCalendar button{padding:3px 0;white-space:pre-line;font-size:clamp(11px,3vw,14px);min-height:52px}
+#proxyDialog [data-value="E"]{background:#dff4ef;color:#10564b}
+#proxyDialog [data-value="L"]{background:#fff0d6;color:#804005}
+#proxyDialog [data-value="有"]{background:#fff0bb}
+#proxyDialog [data-value="休"]{background:#ffe0e0}
+#proxyDialog [data-value="Y"],#proxyDialog [data-value="N"]{background:#deedff}
+#proxyDialog [data-value="X"]{background:#e8e0ff}
+#proxyDialog [aria-pressed=true]{outline:2px solid #174e60}
+</style>
+</head>
 <body><main><header><small>セントラル　／　管理者専用</small><h1>日勤シフト管理</h1></header><p id="message" role="status"></p>
 <section id="login"><h2>管理者ログイン</h2><p class="intro">日勤・夜勤共通の管理者アカウントを使用します。</p><form id="loginform"><label for="email">メールアドレス</label><input id="email" type="email" required autocomplete="username"><label for="password">パスワード</label><input id="password" type="password" required autocomplete="current-password"><div class="loginOptions">
 <label><input type="checkbox" id="rememberEmail" autocomplete="off">メールアドレスを記憶する</label>
@@ -87,7 +107,7 @@ main>header small{font-size:14px;letter-spacing:1px;color:#b4eee5}
 <p>自分専用の端末でのみ選択してください。ログアウトすると両方の記憶を解除します。</p>
 </div><button>ログイン</button></form></section>
 <section id="mfa" hidden><h2>二段階認証</h2><div id="enrollment" hidden><p class="warn">認証アプリを開き、QRコードを読み取ってください。QRコードや設定キーを撮影・共有しないでください。</p><button id="enroll" type="button">認証アプリを登録</button><div id="secretbox" hidden><img id="qr" alt="認証アプリ登録用QRコード" hidden><details><summary>手動入力する場合</summary><code id="secret"></code></details></div></div><form id="verifyform" hidden><label for="code">認証アプリの6桁コード</label><input id="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required><button>認証する</button></form><button class="secondary" id="back">ログアウト</button></section>
-<section id="dashboard" hidden><div class="row"><h2>勤務希望 管理者メニュー</h2><button class="secondary" id="logout">ログアウト</button></div><p class="ok">管理者認証済み</p><p class="warn">職員用の一覧にはPIN設定済みの有効な職員が表示されます。日勤のシフト案はExcelに保存できます。</p><button id="reload" class="secondary">再読み込み</button><h3>職員一覧</h3><table><thead><tr><th>職員名</th><th>状態</th></tr></thead><tbody id="staff"></tbody></table><h3>職員登録・変更</h3><form id="staffForm"><label for="editStaff">対象職員</label><select id="editStaff"><option value="">新規登録</option></select><label for="staffName">職員名</label><input id="staffName" maxlength="100" required><label for="staffRole">勤務区分</label><select id="staffRole" required><option value="employee">社員</option><option value="part">パート</option><option value="director">施設長</option><option value="service">サービス管理責任者</option><option value="deputy">施設長代理</option><option value="island">アイランド勤務</option></select><label for="staffDuty">入浴・買物の担当条件</label><select id="staffDuty"><option value="both">入浴・買物</option><option value="shop">買物のみ</option><option value="first">買物優先</option><option value="none">対象外</option></select><label for="staffBlank">希望の空欄の扱い</label><select id="staffBlank"><option value="true">出勤可能</option><option value="false">出勤不可</option></select><label for="staffActive">利用状態</label><select id="staffActive"><option value="true">有効</option><option value="false">無効（ログイン停止）</option></select><button type="submit">職員情報を保存</button></form><h3>職員PINの設定・再設定</h3><form id="pinForm"><p class="muted">上の対象職員を選択してください。設定済みPINを表示することはできません。</p><label for="newPin">新しい4桁のPIN</label><input id="newPin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" required><label for="confirmPin">確認入力</label><input id="confirmPin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" required><button type="submit">PINを設定</button></form><h3>受付状況</h3><table><thead><tr><th>対象月</th><th>受付</th><th>提出数</th></tr></thead><tbody id="periods"></tbody></table><h3>勤務希望と日勤シフト</h3><label for="detailMonth">対象月</label><select id="detailMonth"></select><p id="detailSummary" class="muted"></p>
+<section id="dashboard" hidden><div class="row"><h2>勤務希望 管理者メニュー</h2><button class="secondary" id="logout">ログアウト</button></div><p class="ok">管理者認証済み</p><p class="warn">職員用の一覧にはPIN設定済みの有効な職員が表示されます。日勤のシフト案はExcelに保存できます。</p><button id="reload" class="secondary">再読み込み</button><h3>職員一覧</h3><table><thead><tr><th>職員名</th><th>状態</th></tr></thead><tbody id="staff"></tbody></table><h3>職員登録・変更</h3><form id="staffForm"><label for="editStaff">対象職員</label><select id="editStaff"><option value="">新規登録</option></select><label for="staffName">職員名</label><input id="staffName" maxlength="100" required><label for="staffRole">勤務区分</label><select id="staffRole" required><option value="employee">社員</option><option value="part">パート</option><option value="director">施設長</option><option value="service">サービス管理責任者</option><option value="deputy">施設長代理</option><option value="island">アイランド勤務</option></select><label for="staffDuty">入浴・買物の担当条件</label><select id="staffDuty"><option value="both">入浴・買物</option><option value="shop">買物のみ</option><option value="first">買物優先</option><option value="none">対象外</option></select><label for="staffBlank">希望の空欄の扱い</label><select id="staffBlank"><option value="true">出勤可能</option><option value="false">出勤不可</option></select><label for="staffActive">利用状態</label><select id="staffActive"><option value="true">有効</option><option value="false">無効（ログイン停止）</option></select><button type="submit">職員情報を保存</button></form><h3>職員PINの設定・再設定</h3><form id="pinForm"><p class="muted">上の対象職員を選択してください。設定済みPINを表示することはできません。</p><label for="newPin">新しい4桁のPIN</label><input id="newPin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" required><label for="confirmPin">確認入力</label><input id="confirmPin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" required><button type="submit">PINを設定</button></form><h3>受付状況</h3><table><thead><tr><th>対象月</th><th>受付</th><th>提出数</th></tr></thead><tbody id="periods"></tbody></table><h3>勤務希望と日勤シフト</h3><label for="detailMonth">対象月</label><select id="detailMonth"></select><button type="button" id="proxyOpen">希望を代理入力</button><p id="detailSummary" class="muted"></p>
 <div id="planner">
 <div id="rosterPanel" class="row" style="border:1px solid #c7d6de;border-radius:8px;padding:12px;margin:12px 0">
  <div style="flex:1;min-width:220px"><strong>月別シフト保存</strong><p id="rosterStatus" role="status" aria-live="polite" class="muted" style="margin:4px 0">保存状況を確認中…</p></div>
@@ -115,7 +135,20 @@ main>header small{font-size:14px;letter-spacing:1px;color:#b4eee5}
 <p>対象月の「○月日勤」がある勤務表を選択してください。氏名が一致した職員の日勤欄だけをコピーに反映します。原本は変更しません。ファイルはこの端末内で処理します。</p>
 <input type="file" id="template" accept=".xlsx" aria-label="法人勤務表"><button id="copyExcel">勤務表のコピーを出力</button><p role="status" id="autoExportStatus"></p></details></div></div>
 <h3>職員別の勤務希望</h3><div style="overflow-x:auto"><table><thead><tr><th>職員</th><th>提出状況</th><th>提出日時（日本時間）</th></tr></thead><tbody id="detailStaff"></tbody></table></div><label for="detailPerson">希望内容を確認する職員</label><div class="wishNav"><select id="detailPerson"></select><button class="secondary" type="button" id="prevPerson">前の職員</button><button class="secondary" type="button" id="nextPerson">次の職員</button></div><div id="detailContents" aria-live="polite"></div></section>
-<footer class="muted">福City・セントラル｜管理者専用・試験版</footer></main>
+<footer class="muted">福City・セントラル｜管理者専用・試験版</footer></main><dialog id="proxyDialog" aria-labelledby="proxyTitle">
+<div class="proxyBar"><h2 id="proxyTitle"></h2><button type="button" id="proxyClose">閉じる</button></div>
+<div id="proxyBody">
+<label for="proxyStaff">対象職員</label><select id="proxyStaff"></select>
+<button id="proxyRead">現在の希望を開く</button>
+<p role="status" id="proxyMessage"></p>
+<div id="proxyEditor" hidden>
+<p id="proxyHint"></p><div id="proxyChoices"></div><div id="proxyCalendar"></div>
+<p id="proxySummary"></p>
+<label id="proxyDayLabel" for="proxyNote"></label><textarea id="proxyNote" rows="2"></textarea>
+<label for="proxyMonthly">月の備考</label><textarea id="proxyMonthly" rows="2"></textarea>
+<div class="proxyBar"><button id="proxyDraft">下書き保存（未提出）</button><button id="proxySubmit">代理提出する</button></div>
+</div></div></dialog>
+<script defer src="./admin-wish.js?v=db6e3c02de57" integrity="sha384-2248At5XuitRiLRoxqTMJGOtrNgOJl1riUg8D1us1gRNsd/umIS2reW8IIk7MXJA"></script>
 <script src="./admin-session.js?v=cf3c4b93ab1b" integrity="sha384-zzxLk6sbkEIX3F9pPQEpVm0QwSd8cYYdH3Ywb6PdK1RQ9KiFCW8qnE6SmYZrkskH"></script><script>
 'use strict';
 const BASE='https://onjghqboxbceaktuiryr.supabase.co', KEY="sb_publishable_s_LAc-A_8D912CpwdwCTgg_Y04-GsUB";
@@ -125,7 +158,7 @@ const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function say(t,ok=false){$('message').textContent=t;$('message').className=ok?'ok':'err'}
 function screen(id){for(const x of ['login','mfa','dashboard'])$(x).hidden=x!==id}
 function clearSecret(){$('qr').removeAttribute('src');$('qr').hidden=true;$('secret').textContent='';$('secretbox').hidden=true;$('code').value=''}
-function reset(){clearPlan();staffRows=[];configRows=[];periodRows=[];submissionRows=[];for(const id of ['detailMonth','detailPerson','detailStaff','detailContents','detailSummary'])$(id).replaceChildren();$('staffForm').reset();$('pinForm').reset();$('editStaff').replaceChildren(new Option('新規登録',''));access='';factor='';userId='';clearSecret();$('password').value='';$('staff').replaceChildren();$('periods').replaceChildren();$('verifyform').hidden=true;$('enrollment').hidden=true;screen('login')}
+function reset(){window.closeAdminWish?.();clearPlan();staffRows=[];configRows=[];periodRows=[];submissionRows=[];for(const id of ['detailMonth','detailPerson','detailStaff','detailContents','detailSummary'])$(id).replaceChildren();$('staffForm').reset();$('pinForm').reset();$('editStaff').replaceChildren(new Option('新規登録',''));access='';factor='';userId='';clearSecret();$('password').value='';$('staff').replaceChildren();$('periods').replaceChildren();$('verifyform').hidden=true;$('enrollment').hidden=true;screen('login')}
 function qrSource(value){
  if(typeof value!=='string')return '';
  let svg=value.trim();
@@ -1326,6 +1359,15 @@ async function saveRoster(c){
    rosterMessage(c,c.conflict?'別の画面で保存されています。今回の修正は未保存です。保存済みの案を開き直してください。':'保存に失敗しました。未保存の修正があります。「再保存」でお試しください。','err')
   }
  }finally{if(live(c)){c.saving=false;syncRosterControls()}}
+}
+window.wishAdmin={
+ kind:'day',
+ context:()=>!busy&&!roster?.dirty&&!roster?.saving&&{
+  month:periodRows.find(p=>p.id===$('detailMonth').value)?.month_start.slice(0,7),
+  people:staffRows.filter(p=>p.active&&configRows.some(c=>c.staff_id===p.id)).map(p=>({id:p.id,name:p.display_name}))
+ },
+ call:body=>request('/rest/v1/rpc/central_admin_wish','POST',body),
+ done:message=>run(async()=>{clearPlan();try{await refresh();say(message,true)}catch{say(message+' 最新の情報を再読み込みしてください。')}})
 }
 function guardLeave(){
  const c=roster;
