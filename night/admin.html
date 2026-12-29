@@ -90,7 +90,16 @@ main>header small{font-size:14px;letter-spacing:1px;color:#b4eee5}
 <p id="progress"></p><label for="person">職員名</label><select id="person"></select><p id="pinInfo"></p>
 <form id="pins" hidden><label for="pin">新しいPIN（数字4桁）</label><input id="pin" type="password" inputmode="numeric" required maxlength="4" pattern="[0-9]{4}" autocomplete="new-password">
 <label for="again">確認用にもう一度入力</label><input id="again" type="password" inputmode="numeric" required maxlength="4" pattern="[0-9]{4}" autocomplete="new-password">
-<button class="primary">PINを設定する</button></form></section>
+<button class="primary">PINを設定する</button></form>
+<form id="assignCode" hidden><label for="missingCode">職員番号（未登録）</label><input id="missingCode" maxlength="64" required><button class="primary">職員番号を保存</button></form>
+<button type="button" id="newStaff">職員を新規登録</button>
+<form id="staffForm" hidden><h3>職員登録</h3>
+<label for="kind">勤務区分</label><select id="kind"><option value="night">夜勤専属</option><option value="shared">日勤兼務（PIN共用）</option></select>
+<div id="sharedFields" hidden><label for="dayPerson">日勤の職員名</label><select id="dayPerson"></select><p>同一人物であることを確認してください。PINは日勤側で設定します。</p></div>
+<label for="staffName">夜勤の表示名</label><input id="staffName" required maxlength="100">
+<label for="staffCode">職員番号（任意）</label><input id="staffCode" maxlength="64">
+<p>番号が未定の場合は空欄で登録できます。後から上の職員名を選んで設定するまで、Excelの番号欄は空欄です。</p>
+<button class="primary">職員を登録</button></form></section>
 <section class="block"><h2>職員用の案内リンク</h2><p>PINを設定した職員にのみ共有してください。夜勤用の氏名一覧が表示されます。</p>
 <button id="get">案内リンクを表示</button><div id="linkBox" hidden><input aria-label="夜勤職員用リンク" id="invite" readonly><button id="copy">コピー</button> <button id="hide">非表示</button></div></section>
 
@@ -115,7 +124,7 @@ function say(s,bad=false){$('feedback').textContent=s;$('feedback').className=ba
 function hide(){$('invite').value='';$('linkBox').hidden=true}
 function clear(){window.closeAdminWish?.();
  dropPlan();
- jwt='';state=null;hide();$('pins').reset();$('person').replaceChildren();$('list').replaceChildren()
+ jwt='';state=null;hide();$('staffForm').reset();$('staffForm').hidden=true;$('dayPerson').replaceChildren();$('assignCode').hidden=true;$('assignCode').reset();$('pins').reset();$('person').replaceChildren();$('list').replaceChildren()
  $('panel').hidden=true;$('login').hidden=false;$('pw').value='';$('pinInfo').textContent=''
 }
 async function task(fn){
@@ -141,6 +150,7 @@ const text=(tag,s)=>{const e=document.createElement(tag);e.textContent=s;return 
 function changePerson(){
  $('pins').reset()
  const p=state?.people.find(p=>p.id===$('person').value)
+ $('staffForm').hidden=true;$('assignCode').hidden=!p||!state?.registration?.pending.includes(p.id);$('assignCode').reset()
  $('pins').hidden=!p||p.shared
  $('pinInfo').textContent=!p?'':p.shared?'日勤のPINを共用します。夜勤側からは変更できません。':p.ready?'設定済み。再設定すると夜勤のログインが解除されます。':'未設定です。本人にのみPINをお伝えください。'
 }
@@ -154,7 +164,7 @@ function draw(m,s){
  sel.replaceChildren(new Option('職員を選択',''));$('list').replaceChildren()
  const labels={E:'早番',L:'遅番',Y:'両方可',有:'有給'}
  for(const p of s.people){
-  sel.add(new Option(p.name+' ／ '+(p.shared?'日勤共用':p.ready?'設定済み':'未設定'),p.id))
+  sel.add(new Option(p.name+' ／ '+(p.shared?'日勤共用':p.ready?'設定済み':'未設定')+(s.registration?.pending.includes(p.id)?' ／ 番号未登録':''),p.id))
   if(!p.submitted){$('list').append(text('p',p.name+'　未提出'));continue}
   const item=document.createElement('details')
   item.append(text('summary',p.name+'　提出済み '+new Date(p.submitted).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo'})))
@@ -169,7 +179,11 @@ function draw(m,s){
 async function load(msg='最新の状況を表示しました。'){
  const month=$('month').value
  if(!/^20\d\d-(0[1-9]|1[012])$/.test(month))throw Error('対象月を選んでください。')
- const s=await call('view',{month});draw(month,s);say(msg)
+ const s=await call('view',{month})
+ const info=await registration('list').catch(()=>null)
+ if(!jwt)return
+ if(Array.isArray(info?.days)&&Array.isArray(info?.pending))s.registration=info
+ draw(month,s);say(msg)
 }
 $('month').value=new Date(Date.now()+9*3600000).toISOString().slice(0,7)
 const session=adminSession('night',BASE,KEY,r=>{jwt=r.access_token},clear,say)
@@ -192,6 +206,39 @@ $('toggle').onclick=()=>leavePlan()&&task(async()=>{
  const s=await call(state.open?'close':'open',{month});draw(month,s);say(month+' の受付を'+(s.open?'開始しました。':'締め切りました。'))
 })
 $('person').onchange=changePerson
+const registration=(op,payload={})=>request('/rest/v1/rpc/central_night_registration',{op,payload})
+$('newStaff').onclick=()=>{
+ if(!state?.registration){say('登録情報を取得できません。再読み込みしてください。',true);return}
+ $('person').value='';changePerson();$('staffForm').reset()
+ $('dayPerson').replaceChildren(new Option('職員を選択',''))
+ for(const d of state.registration.days)$('dayPerson').add(new Option(d.name+(d.ready?'':' ／ PIN未設定'),d.id))
+ $('staffForm').hidden=false;$('kind').onchange();$('kind').focus()
+}
+$('kind').onchange=()=>{
+ const shared=$('kind').value==='shared'
+ $('sharedFields').hidden=!shared;$('dayPerson').required=shared;$('dayPerson').value='';$('staffName').value=''
+}
+$('dayPerson').onchange=()=>{$('staffName').value=state.registration.days.find(d=>d.id===$('dayPerson').value)?.name||''}
+async function registerNight(op,data,msg){
+ const r=await registration(op,data)
+ if(!r?.id)throw Error(r?.error||'登録結果を確認できません。再読み込みしてください。')
+ $('staffForm').hidden=true;$('assignCode').hidden=true
+ try{await load(msg)}catch{throw Error('保存しました。再登録せずに再読み込みしてください。')}
+ if(state?.people.some(p=>p.id===r.id)){$('person').value=r.id;changePerson()}
+}
+$('staffForm').onsubmit=e=>{e.preventDefault();task(async()=>{
+ const kind=$('kind').value,name=$('staffName').value.trim(),code=$('staffCode').value.trim()
+ const day=kind==='shared'?state.registration.days.find(d=>d.id===$('dayPerson').value):null
+ if(!name||kind==='shared'&&!day)throw Error('職員名を確認してください。')
+ if(!confirm(name+' さんを'+(day?'日勤「'+day.name+'」とPIN共用':'夜勤専属')+'で登録しますか？\n職員番号　'+(code||'未定')+(state.people.length>=24?'\n現在のExcel書式は24名までです。':''))||!leavePlan())return
+ await registerNight('create',{kind,name,code,dayId:day?.id,dayName:day?.name},name+' さんを登録しました。'+(day?(day.ready?'日勤のPINを共用します。':'日勤側でPINを設定してください。'):'続けてPINを設定してください。'))
+})}
+$('assignCode').onsubmit=e=>{e.preventDefault();task(async()=>{
+ const p=state.people.find(p=>p.id===$('person').value),code=$('missingCode').value.trim()
+ if(!p||!code)throw Error('職員名と職員番号を確認してください。')
+ if(!confirm(p.name+' さんの職員番号を「'+code+'」で登録しますか？')||!leavePlan())return
+ await registerNight('assign',{id:p.id,code},'職員番号を保存しました。')
+})}
 $('pins').onsubmit=e=>{e.preventDefault();if(!leavePlan())return;task(async()=>{
  const p=state.people.find(p=>p.id===$('person').value),pin=$('pin').value,again=$('again').value;$('pins').reset()
  if(!p||p.shared||!/^\d{4}$/.test(pin)||pin!==again)throw Error('職員と4桁のPINを確認してください。')
@@ -511,7 +558,8 @@ function v15Book(saved){
  const serial=Date.UTC(year,m-1,1)/86400000+25569
  const missing=plan.flat().filter(x=>x===null).length
  const codes=staff.map(p=>saved.codes?.[p.id])
- if(codes.some(v=>typeof v!=='string'||!v.trim())||new Set(codes).size!==count)throw Error('職員番号に不足または重複があります。勤務表を読み直してください。')
+ const assigned=codes.filter(v=>v!==null)
+ if(assigned.some(v=>typeof v!=='string'||!v.trim())||new Set(assigned).size!==assigned.length)throw Error('職員番号に不足または重複があります。勤務表を読み直してください。')
  put('_rels/.rels',rels([['officeDocument','xl/workbook.xml']]))
  put('xl/_rels/workbook.xml.rels',rels([['worksheet','worksheets/sheet1.xml'],['styles','styles.xml'],['theme','theme/theme1.xml']]))
  put('[Content_Types].xml','<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/>'+['workbook','styles','worksheets/sheet1'].map((path,i)=>'<Override PartName="/xl/'+path+'.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.'+['sheet.main','styles','worksheet'][i]+'+xml"/>').join('')+'</Types>')
@@ -544,7 +592,7 @@ function v15Book(saved){
    const j=page*split+i,p=staff[j],r=first+i*2
    const slots=plan.map(day=>day.indexOf(j))
    row(r,i?5:3,[p.name,...days(d=>slots[d]>=0?'ABC'[slots[d]>>1]+'棟':p.days[d]==='有'?'有休':''),a.worked[j]])
-   row(r+1,i?6:4,[codes[j],...days(d=>{
+   row(r+1,i?6:4,[codes[j]??'',...days(d=>{
     const k=slots[d]
     if(k<0)return p.days[d]==='有'?'':'公休'
     if(k%2===0)return '18:45\n6:45'
