@@ -167,7 +167,7 @@ main>header small{font-size:14px;letter-spacing:1px;color:#b4eee5}
 <p class="muted">勤務欄を選んで修正できます。「自動保存しました」を確認してから画面を移動してください。</p>
 <div id="paidTotals"></div><details><summary>職員別の勤務時間</summary><p class="muted">シフト案から計算した時間です。パートは1日5時間、その他は1日8時間換算の目安です。有給は同じ時間で換算します。</p><div id="hoursTable" style="overflow:auto"></div></details><details id="warnings"><summary id="issueCount"></summary><ul id="issues"></ul></details>
 <div id="grid" tabindex="0"><table id="planTable"></table></div>
-<details><summary id="jobSummary">入浴・買物担当一覧</summary><p>入浴は遅番から選びます。①②はA棟、③はC棟を優先します。買物は優先指定の出勤者、次に遅番から選びます。同じ日の兼任はありません。</p>
+<details><summary id="jobSummary">入浴・買物担当一覧</summary><p>入浴は遅番から選びます。①②はA棟、③はC棟を優先します。買物注文は優先指定の出勤者、遅番、早番の順に選びます。同じ日の兼任はありません。</p>
 <div id="jobsView"><table><thead><tr><th>日付</th><th>入浴① 赤</th><th>入浴② 橙</th><th>入浴③ 紫</th><th>買物 黄</th></tr></thead><tbody id="jobRows"></tbody></table></div></details>
 </div></div></div>
 </section>
@@ -562,7 +562,7 @@ function legalWeekPossible(i,d,B,prev=previousRow(i),start=d-date(d).getDay()){l
 function validRole(i,v){return off(v)||opts(i).includes(v)}
 function canDoDuty(i,v,k){
  const duty=S[i].duty;
- return duty!=='none'&&(k===3||duty!=='shop')&&'ABC'.includes(v[0])&&(type(v)==='L'||k===3&&duty==='first')
+ return duty!=='none'&&(k===3||duty!=='shop')&&'ABC'.includes(v[0])&&(type(v)==='L'||k===3&&(type(v)==='E'||duty==='first'))
 }
 // Find the maximum number of distinct assignees for today's duties.
 function dutyGap(B,d){
@@ -1232,7 +1232,9 @@ function allocate(){
    S.forEach((s,i)=>{
     const v=A[i][d],priority=shop&&s.duty==='first';
     if(taken.has(i)||!canDoDuty(i,v,k))return;
-    const bonus=priority?100000:!shop&&v[0]===jobs[k].building?10000:0;
+    const bonus=shop
+     ?(priority?100000:0)+(type(v)==='E'?-30000:0)
+     :(v[0]===jobs[k].building?10000:0);
     taken.add(i);result[k]=i;search(pos+1,taken,result,points+1000000+bonus-counts[i][+shop]*5);delete result[k];taken.delete(i);
    })
   }
