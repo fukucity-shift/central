@@ -1515,13 +1515,20 @@ function syncRosterControls(){
  $('copyExcel').disabled=c.loading||(!final&&c.stale)||c.conflict||c.invalid;
  $('template').disabled=c.loading||(!final&&c.stale)||c.conflict||c.invalid;
 }
-function controlsForStaff(){
+function fixedPaidDays(cfg){
+ const days=cfg?.settings?.fixed_paid_days;
+ return cfg?.settings?.role==='part'&&Number.isInteger(days)&&days>0&&days<=N?days:null
+}
+function controlsForStaff(cfg){
  $('limits').replaceChildren();$('dutyOptions').replaceChildren();
  S.forEach((s,i)=>{
   settingsFor(s,s.role,s.duty);
   const kind=s.role;
   const row=node('label',s.name+' ・ '+roleLabels[kind]+(s.cEarlyOnly&&s.cLateOnly?'（早番・遅番はC棟）':s.cLateOnly?'（遅番はC棟）':s.cEarlyOnly?'（早番はC棟）':'')+(isPart(i)?(s.minDays?' 勤務日数（有給込・最低'+s.minDays+'日）':' 勤務日数'):' 公休日数'));
-  if(isPart(i)&&s.mode==='free'){row.append(node('strong','目標なし'));$('limits').append(row)}
+  const fixedDays=fixedPaidDays(cfg.find(x=>x.staff_id===s.id));
+  if(fixedDays!==null&&isPart(i)&&s.mode==='exact'&&s.target===fixedDays){
+   row.append(node('strong',fixedDays+'日固定（有給込）'));$('limits').append(row)
+  }else if(isPart(i)&&s.mode==='free'){row.append(node('strong','目標なし'));$('limits').append(row)}
   else if(kind!=='island'){
    const input=node('input');input.type='number';input.min=s.minDays;input.max=N;input.required=true;
    const prop=isPart(i)?'target':'rest';input.value=s[prop];
@@ -1552,12 +1559,13 @@ function buildLatest(c,inputs){
   const kind=x?.settings?.role,prefs=r?.preferences||{};
   let reason=!r?.submitted_at?'未提出':!Object.hasOwn(roleLabels,kind)||typeof x.blank_means_available!=='boolean'?'職員設定を確認':Object.entries(prefs).some(([d,w])=>!/^([1-9]|[12]\d|3[01])$/.test(d)||+d>N||w!==''&&(!Object.hasOwn(wishLabels,w)||w==='X'&&kind!=='deputy'))?'希望区分を確認':'';
   if(reason){skipped.push(t.display_name+'（'+reason+'）');continue}
-  const noTarget=kind==='part'&&x.settings.no_monthly_target===true;
-  const minDays=kind==='part'&&!noTarget&&[18,19].includes(x.settings.min_paid_days)?x.settings.min_paid_days:0;
-  const i=S.length,s={id:t.id,minDays,name:t.display_name,role:kind,muteStreak:x.settings.mute_streak===true,cEarlyOnly:x.settings.early_building==='C',cLateOnly:x.settings.late_building==='C',requiredTime:kind==='deputy'&&x.settings.required_time===true,inputMode:x.blank_means_available?'open':'listed',target:noTarget?null:(minDays||16),mode:noTarget?'free':'exact',rest:defaultRest(),duty:dutyValue(kind,x.settings.duty)};
+  const fixedDays=fixedPaidDays(x);
+  const noTarget=fixedDays===null&&kind==='part'&&x.settings.no_monthly_target===true;
+  const minDays=fixedDays===null&&kind==='part'&&!noTarget&&[18,19].includes(x.settings.min_paid_days)?x.settings.min_paid_days:0;
+  const i=S.length,s={id:t.id,minDays,name:t.display_name,role:kind,muteStreak:x.settings.mute_streak===true,cEarlyOnly:x.settings.early_building==='C',cLateOnly:x.settings.late_building==='C',requiredTime:kind==='deputy'&&x.settings.required_time===true,inputMode:x.blank_means_available?'open':'listed',target:noTarget?null:(fixedDays??(minDays||16)),mode:noTarget?'free':'exact',rest:defaultRest(),duty:dutyValue(kind,x.settings.duty)};
   S.push(s);for(let d=0;d<N;d++)W[key(i,d)]=prefs[d+1]||''
  }
- c.hash=inputs.hash;c.stale=false;controlsForStaff()
+ c.hash=inputs.hash;c.stale=false;controlsForStaff(inputs.cfg)
 }
 async function loadRoster(c){
  if(!live(c)||c.loading||c.saving)return;
@@ -1571,7 +1579,7 @@ async function loadRoster(c){
    const data=decodeRoster(row.roster_data,c.p);
    discard();S=data.staff;W=data.w;F=data.f;A=data.a;skipped=data.skipped;assignments=data.duty;
    c.row=row;c.hash=row.roster_data.input_hash;c.stale=c.hash!==inputs.hash;c.invalid=false;c.conflict=false;c.dirty=false;
-   controlsForStaff();
+   controlsForStaff(inputs.cfg);
    render(true); // Restore the exact duty allocation without re-randomizing.
    if(locked(c))rosterMessage(c,'確定済みです。閲覧とExcel出力ができます。'+(c.stale?'確定後に希望・勤務条件が変わっています。':''),c.stale?'warn':'ok');
    else if(c.stale)rosterMessage(c,'保存後に職員情報・希望・勤務条件が変わりました。保存済みの案は閲覧専用です。最新の希望で再作成してください。','warn');
