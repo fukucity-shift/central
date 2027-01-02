@@ -101,7 +101,7 @@ main>header small{font-size:14px;letter-spacing:1px;color:#b4eee5}
 <p>番号が未定の場合は空欄で登録できます。後から上の職員名を選んで設定するまで、Excelの番号欄は空欄です。</p>
 <button class="primary">職員を登録</button></form></section>
 <section class="block"><h2>職員用の案内リンク</h2><p>PINを設定した職員にのみ共有してください。夜勤用の氏名一覧が表示されます。</p>
-<button id="get">案内リンクを表示</button><div id="linkBox" hidden><input aria-label="夜勤職員用リンク" id="invite" readonly><button id="copy">コピー</button> <button id="hide">非表示</button></div></section>
+<button id="get">LINE用の案内リンクを表示</button><div id="linkBox" hidden><input aria-label="夜勤職員用リンク" id="invite" readonly><button id="copy">コピー</button> <button id="hide">非表示</button></div></section>
 
 </div></main><dialog id="proxyDialog" aria-labelledby="proxyTitle">
 <div class="proxyBar"><h2 id="proxyTitle"></h2><button type="button" id="proxyClose">閉じる</button></div>
@@ -250,7 +250,7 @@ $('pins').onsubmit=e=>{e.preventDefault();if(!leavePlan())return;task(async()=>{
 $('get').onclick=()=>task(async()=>{
  const r=await call('invite')
  if(!/^[0-9a-f]{64}$/.test(r.entry))throw Error('リンクの取得に失敗しました。')
- $('invite').value=new URL('./index.html#entry='+r.entry,location.href).href;$('linkBox').hidden=false;say('職員以外には共有しないでください。')
+ $('invite').value=new URL('./index.html?openExternalBrowser=1#entry='+r.entry,location.href).href;$('linkBox').hidden=false;say('職員以外には共有しないでください。')
 })
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('invite').value);say('案内リンクをコピーしました。')}catch{$('invite').select();say('選択されたリンクをコピーしてください。')}}
 $('hide').onclick=hide
