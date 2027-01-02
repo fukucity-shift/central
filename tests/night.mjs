@@ -78,7 +78,7 @@ a.person.value=day;a.person.onchange();assert(a.pins.hidden)
 a.person.value=id;a.person.onchange();assert(!a.pins.hidden)
 a.pin.value=a.again.value='0123';a.pins.onsubmit({preventDefault(){}});await tick();assert.equal(set,1)
 await a.toggle.onclick();assert(opened);await a.toggle.onclick();assert(!opened)
-await a.get.onclick();assert.equal(a.invite.value,origin+'/central/night/index.html#entry='+entry)
+await a.get.onclick();assert.equal(a.invite.value,origin+'/central/night/index.html?openExternalBrowser=1#entry='+entry)
 console.log('PASS night gateway, shared identity, 29 days, 4 options, submit, signout, admin PIN protection, invitation and month controls')
 let savedPlan=null
 const people=Array.from({length:19},(_,i)=>({name:'職員'+i,id:crypto.randomUUID(),tail:i===0?2:0,
