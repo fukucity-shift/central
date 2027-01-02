@@ -181,7 +181,13 @@ main>header small{font-size:14px;letter-spacing:1px;color:#b4eee5}
 <form id="pinForm" hidden><label for="newPin">新しいPIN（数字4桁）</label><input id="newPin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" required><label for="confirmPin">確認入力</label><input id="confirmPin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" required><button type="submit">PINを設定する</button></form>
 <button type="button" id="newStaff">職員を新規登録</button>
 <form id="staffForm" hidden><h3 id="staffHeading">職員登録・変更</h3><label for="staffName">職員名</label><input id="staffName" maxlength="100" required><label for="staffRole">勤務区分</label><select id="staffRole" required><option value="employee">社員</option><option value="part">パート</option><option value="director">施設長</option><option value="service">サービス管理責任者</option><option value="deputy">施設長代理</option><option value="island">アイランド勤務</option></select><label for="staffDuty">入浴・買物の担当条件</label><select id="staffDuty"><option value="both">入浴・買物</option><option value="shop">買物のみ</option><option value="first">買物優先</option><option value="none">対象外</option></select><label for="staffBlank">希望の空欄の扱い</label><select id="staffBlank"><option value="true">出勤可能</option><option value="false">出勤不可</option></select><label for="staffActive">利用状態</label><select id="staffActive"><option value="true">有効</option><option value="false">無効（ログイン停止）</option></select><button type="submit">職員情報を保存</button></form>
-</section></div>
+</section>
+<section class="block"><h2>職員用の案内リンク</h2>
+<p>LINEから直接SafariやChromeで開ける日勤用リンクを作ります。PIN設定済みの職員にのみ共有してください。</p>
+<label for="oldDayLink">以前の日勤用案内リンクを貼り付け</label>
+<input id="oldDayLink" type="url" autocomplete="off" spellcheck="false" placeholder="https://…" style="-webkit-text-security:disc">
+<button class="primary" type="button" id="copyDayLine">LINE用リンクをコピー</button>
+<p id="dayLinkResult" role="status"></p></section></div>
 <footer class="muted">福City・セントラル｜管理者専用・試験版</footer></main><dialog id="proxyDialog" aria-labelledby="proxyTitle">
 <div class="proxyBar"><h2 id="proxyTitle"></h2><button type="button" id="proxyClose">閉じる</button></div>
 <div id="proxyBody">
@@ -205,7 +211,7 @@ const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function say(t,ok=false){$('message').textContent=t;$('message').className=ok?'ok':'err'}
 function screen(id){for(const x of ['login','mfa','dashboard'])$(x).hidden=x!==id}
 function clearSecret(){$('qr').removeAttribute('src');$('qr').hidden=true;$('secret').textContent='';$('secretbox').hidden=true;$('code').value=''}
-function reset(){dockViewer();wishRows=[];setDayView(false);$('detailMonth').value='';window.closeAdminWish?.();clearPlan();staffRows=[];configRows=[];periodRows=[];submissionRows=[];for(const id of ['detailMonth','detailPerson','detailStaff','detailContents','detailSummary'])$(id).replaceChildren();$('staffForm').reset();$('pinForm').reset();$('editStaff').replaceChildren(new Option('職員を選択',''));access='';factor='';userId='';clearSecret();$('password').value='';$('progress').textContent='';fillStaff();$('periods').replaceChildren();$('verifyform').hidden=true;$('enrollment').hidden=true;screen('login')}
+function reset(){$('oldDayLink').value='';$('dayLinkResult').textContent='';dockViewer();wishRows=[];setDayView(false);$('detailMonth').value='';window.closeAdminWish?.();clearPlan();staffRows=[];configRows=[];periodRows=[];submissionRows=[];for(const id of ['detailMonth','detailPerson','detailStaff','detailContents','detailSummary'])$(id).replaceChildren();$('staffForm').reset();$('pinForm').reset();$('editStaff').replaceChildren(new Option('職員を選択',''));access='';factor='';userId='';clearSecret();$('password').value='';$('progress').textContent='';fillStaff();$('periods').replaceChildren();$('verifyform').hidden=true;$('enrollment').hidden=true;screen('login')}
 function qrSource(value){
  if(typeof value!=='string')return '';
  let svg=value.trim();
@@ -467,6 +473,18 @@ function nextStaffCode(rows){
  }
  return 'C'+String(highest+1n).padStart(3,'0')
 }
+function dayLineURL(raw){
+ const u=new URL(raw.trim());
+ if(u.origin!==location.origin||u.username||u.password||!['/central/','/central/index.html'].includes(u.pathname)||!/^#entry=[a-f0-9]{64}$/.test(u.hash))throw Error();
+ return u.origin+'/central/index.html?openExternalBrowser=1'+u.hash;
+}
+$('copyDayLine').onclick=async()=>{
+ const field=$('oldDayLink'),msg=$('dayLinkResult');
+ let link;
+ try{link=dayLineURL(field.value)}catch{msg.textContent='キー付きの日勤用案内リンクを全文貼り付けてください。';return}
+ try{await navigator.clipboard.writeText(link);field.value='';msg.textContent='日勤用リンクをコピーしました。LINEに貼り付けてください。'}
+ catch{if($('dashboard').hidden)return;field.value=link;field.select();msg.textContent='選択したリンクを手動でコピーしてください。'}
+};
 function drawDayStaff(){
  const sel=$('editStaff'),prev=sel.value,active=staffRows.filter(p=>p.active);
  $('progress').textContent=active.every(p=>p.pinStatus)?'有効な職員'+active.length+'名中 '+active.filter(p=>p.pinStatus.ready).length+'名が設定済み':'PINの設定状況を取得できません。再読み込みしてください。';
